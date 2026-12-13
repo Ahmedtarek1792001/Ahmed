@@ -7,7 +7,7 @@ import { PWAEnvironmentState } from '../hooks/usePWAInstall';
 interface PWAInstallButtonProps {
   lang: Language;
   pwa: PWAEnvironmentState;
-  variant?: 'header' | 'sidebar' | 'auth';
+  variant?: 'header' | 'sidebar' | 'auth' | 'auth-card';
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
@@ -41,7 +41,9 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
       ? 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-blue-300 transition-colors hover:bg-blue-500/15 hover:text-blue-200'
       : variant === 'auth'
         ? 'group inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-400/35 bg-blue-500/20 px-2.5 py-1 text-[11px] font-semibold text-blue-200 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:border-blue-300/55 hover:bg-blue-500/30 hover:text-white hover:shadow-[0_6px_16px_-4px_rgba(59,130,246,0.45)] active:translate-y-0 active:scale-[0.97]'
-        : 'inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 shadow-2xs transition-colors hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60 whitespace-nowrap shrink-0';
+        : variant === 'auth-card'
+          ? 'group inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1 text-[11px] font-semibold text-blue-700 transition-colors hover:border-blue-300 hover:bg-blue-100 dark:border-blue-400/35 dark:bg-blue-500/15 dark:text-blue-200 dark:hover:border-blue-300/55 dark:hover:bg-blue-500/25 dark:hover:text-white'
+          : 'inline-flex items-center gap-1.5 rounded-xl border border-blue-200 bg-blue-50 px-3 py-2 text-xs font-semibold text-blue-700 shadow-2xs transition-colors hover:bg-blue-100 dark:border-blue-800/70 dark:bg-blue-950/60 dark:text-blue-300 dark:hover:bg-blue-900/60 whitespace-nowrap shrink-0';
 
   const standaloneUrl =
     typeof window !== 'undefined' ? window.location.href : '/';
