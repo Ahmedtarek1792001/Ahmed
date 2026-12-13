@@ -1,0 +1,1651 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>نظام إدارة الحركة والنقل | Fleet & Dispatch</title>
+<link rel="preconnect" href="https://fonts.googleapis.com" />
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+<link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700&family=IBM+Plex+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&display=swap" rel="stylesheet" />
+<style>
+  *,*::before,*::after{box-sizing:border-box}
+  :root{
+    --bg:#f8fafc;--card:#ffffff;--border:#e2e8f0;--border-soft:#f1f5f9;
+    --slate-900:#0f172a;--slate-800:#1e293b;--slate-700:#334155;--slate-600:#475569;--slate-500:#64748b;--slate-400:#94a3b8;
+    --blue-600:#2563eb;--blue-700:#1d4ed8;--blue-50:#eff6ff;--blue-200:#bfdbfe;
+    --emerald-700:#047857;--emerald-50:#ecfdf5;--emerald-200:#a7f3d0;
+    --amber-700:#b45309;--amber-50:#fffbeb;--amber-200:#fde68a;
+    --rose-700:#be123c;--rose-600:#e11d48;--rose-50:#fff1f2;--rose-200:#fecdd3;
+  }
+  body{margin:0;background:var(--bg);color:var(--slate-900);font-family:"Cairo","Plus Jakarta Sans",system-ui,-apple-system,Tahoma,sans-serif;line-height:1.5;-webkit-font-smoothing:antialiased}
+  .mono{font-family:"IBM Plex Mono",ui-monospace,SFMono-Regular,Consolas,monospace;font-variant-numeric:tabular-nums}
+  .tabular{font-variant-numeric:tabular-nums}
+  button,input,select{font-family:inherit}
+  button{cursor:pointer;border:1px solid var(--border);background:#fff;color:var(--slate-700);border-radius:8px;padding:8px 14px;font-size:13px;font-weight:600;display:inline-flex;align-items:center;justify-content:center;gap:6px;transition:background .15s,border-color .15s,color .15s;white-space:nowrap}
+  button:hover{background:#f8fafc}
+  button:disabled{opacity:.45;cursor:not-allowed}
+  button.primary{background:var(--blue-600);border-color:var(--blue-600);color:#fff}
+  button.primary:hover:not(:disabled){background:var(--blue-700)}
+  button.dark{background:var(--slate-900);border-color:var(--slate-900);color:#fff}
+  button.dark:hover:not(:disabled){background:var(--slate-800)}
+  button.danger-soft{background:var(--rose-50);border-color:var(--rose-200);color:var(--rose-700)}
+  button.danger-soft:hover:not(:disabled){background:#ffe4e6}
+  button.icon-btn{padding:6px;border-color:transparent;background:transparent;color:var(--slate-400)}
+  button.icon-btn:hover{background:#f1f5f9;color:var(--slate-700)}
+  button.icon-btn.del:hover{background:var(--rose-50);color:var(--rose-600)}
+
+  /* App Shell */
+  .shell{min-height:100vh;display:flex;flex-direction:column}
+  @media(min-width:1024px){.shell{flex-direction:row}}
+
+  /* Sidebar */
+  .sidebar{width:256px;flex-shrink:0;background:var(--slate-900);color:#f1f5f9;display:flex;flex-direction:column;border-inline-end:1px solid #1e293b}
+  @media(max-width:1023px){
+    .sidebar{position:fixed;inset-block:0;inset-inline-start:0;z-index:45;transform:translateX(100%);transition:transform .2s ease}
+    html[dir="ltr"] .sidebar{transform:translateX(-100%)}
+    .sidebar.open{transform:translateX(0)!important}
+  }
+  .sidebar-backdrop{display:none;position:fixed;inset:0;background:rgba(2,6,23,.45);z-index:40}
+  .sidebar-backdrop.open{display:block}
+  .sidebar-brand{height:64px;padding:0 20px;display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid var(--slate-800);font-size:15px;font-weight:700;color:#fff}
+  .sidebar-close{display:none;background:transparent;border:none;color:var(--slate-400);padding:6px}
+  @media(max-width:1023px){.sidebar-close{display:inline-flex}}
+  .sidebar-nav{flex:1;padding:12px;display:flex;flex-direction:column;gap:4px}
+  .nav-btn{width:100%;justify-content:flex-start;gap:12px;padding:10px 14px;border:none;background:transparent;color:#cbd5e1;font-size:14px;font-weight:500;border-radius:8px;text-align:start}
+  .nav-btn:hover{background:var(--slate-800);color:#fff}
+  .nav-btn.active{background:var(--blue-600);color:#fff;font-weight:600}
+  .sidebar-foot{padding:16px;border-top:1px solid var(--slate-800);display:flex;flex-direction:column;gap:10px}
+  .sidebar-date{font-size:12px;color:var(--slate-400)}
+  .lang-btn{width:100%;justify-content:space-between;background:rgba(30,41,59,.7);border-color:var(--slate-700);color:#e2e8f0;padding:8px 12px;font-size:12px}
+  .lang-btn:hover{background:var(--slate-800);color:#fff}
+
+  /* Main Area */
+  .main-col{flex:1;min-width:0;display:flex;flex-direction:column}
+  .topbar{position:sticky;top:0;z-index:20;height:64px;background:#fff;border-bottom:1px solid var(--border);padding:0 24px;display:flex;align-items:center;justify-content:space-between;gap:12px}
+  .topbar-left{display:flex;align-items:center;gap:12px;min-width:0}
+  .menu-btn{display:none;padding:8px;border-color:transparent;color:var(--slate-600)}
+  @media(max-width:1023px){.menu-btn{display:inline-flex}}
+  .topbar h1{margin:0;font-size:18px;font-weight:700;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .workspace{max-width:1280px;width:100%;margin:0 auto;padding:24px;display:flex;flex-direction:column;gap:24px}
+  @media(max-width:640px){.topbar{padding:0 16px}.workspace{padding:16px;gap:16px}}
+
+  /* Pages & Sections */
+  .page{display:none;flex-direction:column;gap:24px}
+  .page.active{display:flex}
+  .card{background:var(--card);border:1px solid var(--border);border-radius:12px;padding:20px}
+  .section{background:var(--card);border:1px solid var(--border);border-radius:12px}
+  .section-head{padding:16px 24px;border-bottom:1px solid var(--border-soft);display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px}
+  .section-head h2,.section-head h3{margin:0;font-size:16px;font-weight:700}
+  .section-sub{margin:3px 0 0;font-size:12px;color:var(--slate-500)}
+  .section-body{padding:24px}
+
+  /* KPI Grid */
+  .kpi-grid{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:16px}
+  @media(min-width:640px){.kpi-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(min-width:1024px){.kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr))}}
+  .kpi-top{display:flex;align-items:center;justify-content:space-between;font-size:12px;font-weight:600;color:var(--slate-500)}
+  .kpi-val-row{margin-top:12px;display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+  .kpi-val{font-size:30px;font-weight:700;line-height:1.1}
+  .kpi-note{font-size:12px;color:var(--slate-500)}
+
+  /* Smart Grid */
+  .seg{display:inline-flex;background:#f1f5f9;padding:4px;border-radius:8px;gap:4px}
+  .seg button{border:none;background:transparent;padding:6px 12px;font-size:12px;color:var(--slate-600);border-radius:6px}
+  .seg button.active{background:#fff;color:var(--slate-900);box-shadow:0 1px 2px rgba(0,0,0,.06)}
+  .smart-grid{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:16px}
+  @media(min-width:768px){.smart-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .smart-card{border:1px solid var(--border);background:rgba(248,250,252,.7);border-radius:12px;padding:18px;display:flex;flex-direction:column;justify-content:space-between;gap:14px}
+  .smart-card.top{border-color:var(--blue-200);background:rgba(239,246,255,.5)}
+  .smart-meta{display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--slate-500)}
+  .smart-code{margin-top:6px;font-size:24px;font-weight:700;color:var(--slate-900)}
+  .smart-stats{margin-top:8px;display:flex;gap:14px;font-size:12px;color:var(--slate-600)}
+
+  /* Forms */
+  .form-grid{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:16px}
+  @media(min-width:640px){.form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(min-width:1024px){.form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
+  .form-grid-4{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:14px}
+  @media(min-width:640px){.form-grid-4{grid-template-columns:repeat(2,minmax(0,1fr))}}
+  @media(min-width:1024px){.form-grid-4{grid-template-columns:repeat(5,minmax(0,1fr));align-items:end}}
+  label.field-lbl{display:block;font-size:12px;font-weight:600;color:var(--slate-700);margin-bottom:6px}
+  input[type="text"],input[type="number"],input[type="date"],select{width:100%;border:1px solid #cbd5e1;border-radius:8px;background:#fff;color:var(--slate-900);padding:8px 12px;font-size:13px;transition:border-color .15s}
+  input:focus,select:focus{outline:none;border-color:var(--blue-600)}
+  .search-input-wrap{position:relative;margin-bottom:6px}
+  .search-input-wrap input{border-color:var(--blue-200);background:#fcfdff}
+  .form-actions{margin-top:20px;padding-top:16px;border-top:1px solid var(--border-soft);display:flex;flex-wrap:wrap;justify-content:flex-end;gap:10px}
+
+  /* Tables */
+  .table-wrap{overflow-x:auto}
+  .table-scroll{overflow-x:auto;max-height:384px;overflow-y:auto}
+  table{width:100%;border-collapse:collapse;text-align:start;font-size:13px}
+  th{padding:11px 16px;background:rgba(248,250,252,.85);border-bottom:1px solid var(--border);font-size:12px;font-weight:600;color:var(--slate-500);text-align:start;white-space:nowrap}
+  td{padding:10px 16px;border-bottom:1px solid var(--border-soft);vertical-align:middle}
+  tr:hover td{background:rgba(248,250,252,.85)}
+  th.num,td.num{text-align:end}
+  .empty{padding:40px 20px;text-align:center;color:var(--slate-500);font-size:13px}
+  .status-sel{width:auto;padding:4px 8px;font-size:12px;font-weight:600;border-radius:8px}
+  .st-available{color:var(--emerald-700);border-color:var(--emerald-200);background:var(--emerald-50)}
+  .st-maintenance,.st-leave{color:var(--amber-700);border-color:var(--amber-200);background:var(--amber-50)}
+  .st-stopped{color:var(--rose-700);border-color:var(--rose-200);background:var(--rose-50)}
+
+  /* Two-column split for reports */
+  .split-2{display:grid;grid-template-columns:repeat(1,minmax(0,1fr));gap:24px}
+  @media(min-width:1024px){.split-2{grid-template-columns:repeat(2,minmax(0,1fr))}}
+
+  /* Toolbar filters */
+  .toolbar{display:flex;flex-wrap:wrap;align-items:center;gap:10px}
+  .toolbar .w-auto{width:auto}
+
+  /* Modals & Toast */
+  .modal-backdrop{position:fixed;inset:0;z-index:60;display:none;align-items:center;justify-content:center;background:rgba(2,6,23,.5);padding:16px}
+  .modal-backdrop.open{display:flex}
+  .modal{width:100%;max-width:640px;max-height:90vh;overflow-y:auto;background:#fff;border:1px solid var(--border);border-radius:12px;box-shadow:0 20px 25px -5px rgba(0,0,0,.15)}
+  .modal.sm{max-width:420px}
+  .modal-head{padding:16px 24px;border-bottom:1px solid var(--border-soft);display:flex;align-items:center;justify-content:space-between}
+  .modal-head h3{margin:0;font-size:16px;font-weight:700}
+  .modal-body{padding:20px 24px}
+  .modal-foot{padding:14px 24px;border-top:1px solid var(--border-soft);display:flex;justify-content:flex-end;gap:10px}
+
+  .toast-wrap{position:fixed;bottom:16px;inset-inline-end:16px;z-index:70;display:flex;flex-direction:column;gap:8px;max-width:340px;width:calc(100% - 32px);pointer-events:none}
+  .toast{pointer-events:auto;padding:12px 16px;border-radius:10px;border:1px solid var(--border);background:#fff;font-size:13px;font-weight:600;box-shadow:0 10px 15px -3px rgba(0,0,0,.08)}
+  .toast.ok{background:var(--emerald-50);border-color:var(--emerald-200);color:#065f46}
+  .toast.err{background:var(--rose-50);border-color:var(--rose-200);color:#881337}
+  .toast.info{background:#fff;border-color:var(--border);color:var(--slate-800)}
+
+  .print-only{display:none}
+  /* Low-glare Dark Mode (comfortable in low-light environments) */
+  :root{color-scheme:light}
+  :root.dark{
+    color-scheme:dark;
+    --bg:#020617;--card:#0f172a;--border:#1e293b;--border-soft:#1e293b;
+    --slate-900:#f1f5f9;--slate-800:#e2e8f0;--slate-700:#cbd5e1;--slate-600:#94a3b8;--slate-500:#94a3b8;--slate-400:#64748b;
+    --blue-600:#3b82f6;--blue-700:#2563eb;--blue-50:rgba(30,58,138,.35);--blue-200:rgba(59,130,246,.35);
+    --emerald-700:#34d399;--emerald-50:rgba(6,78,59,.45);--emerald-200:rgba(16,185,129,.35);
+    --amber-700:#fcd34d;--amber-50:rgba(120,53,15,.45);--amber-200:rgba(245,158,11,.35);
+    --rose-700:#fda4af;--rose-600:#fb7185;--rose-50:rgba(136,19,55,.45);--rose-200:rgba(244,63,94,.35);
+  }
+  html.dark .sidebar{background:#0f172a;border-inline-end-color:#1e293b;color:#e2e8f0}
+  html.dark .sidebar-brand{border-bottom-color:#1e293b;color:#f8fafc}
+  html.dark .sidebar-foot{border-top-color:#1e293b}
+  html.dark .nav-btn{color:#cbd5e1}
+  html.dark .nav-btn:hover{background:#1e293b;color:#f8fafc}
+  html.dark .nav-btn.active{background:#2563eb;color:#fff}
+  html.dark .topbar{background:rgba(15,23,42,.95);border-bottom-color:#1e293b}
+  html.dark button{background:#1e293b;border-color:#334155;color:#e2e8f0}
+  html.dark button:hover:not(:disabled){background:#334155}
+  html.dark button.primary{background:#2563eb;border-color:#2563eb;color:#fff}
+  html.dark button.primary:hover:not(:disabled){background:#1d4ed8}
+  html.dark button.dark{background:#334155;border-color:#475569;color:#f8fafc}
+  html.dark button.dark:hover:not(:disabled){background:#475569}
+  html.dark button.danger-soft{background:rgba(136,19,55,.45);border-color:rgba(244,63,94,.35);color:#fda4af}
+  html.dark button.danger-soft:hover:not(:disabled){background:rgba(136,19,55,.65)}
+  html.dark button.icon-btn{background:transparent;border-color:transparent;color:#94a3b8}
+  html.dark button.icon-btn:hover{background:#1e293b;color:#f1f5f9}
+  html.dark button.icon-btn.del:hover{background:rgba(136,19,55,.45);color:#fb7185}
+  html.dark .lang-btn{background:rgba(30,41,59,.85);border-color:#334155;color:#e2e8f0}
+  html.dark .lang-btn:hover{background:#334155}
+  html.dark .seg{background:#020617;border:1px solid #1e293b}
+  html.dark .seg button{background:transparent;border:none;color:#94a3b8}
+  html.dark .seg button.active{background:#1e293b;color:#f1f5f9}
+  html.dark .smart-card{background:rgba(30,41,59,.4);border-color:#1e293b}
+  html.dark .smart-card.top{background:rgba(23,37,84,.35);border-color:rgba(59,130,246,.35)}
+  html.dark input[type="text"],html.dark input[type="number"],html.dark input[type="date"],html.dark select{background:#020617;border-color:#334155;color:#f1f5f9}
+  html.dark .search-input-wrap input{background:#020617;border-color:rgba(59,130,246,.35)}
+  html.dark th{background:rgba(30,41,59,.65);color:#94a3b8;border-bottom-color:#1e293b}
+  html.dark tr:hover td{background:rgba(30,41,59,.45)}
+  html.dark .st-available{background:rgba(6,78,59,.5);border-color:rgba(16,185,129,.35);color:#6ee7b7}
+  html.dark .st-maintenance,html.dark .st-leave{background:rgba(120,53,15,.5);border-color:rgba(245,158,11,.35);color:#fcd34d}
+  html.dark .st-stopped{background:rgba(136,19,55,.5);border-color:rgba(244,63,94,.35);color:#fda4af}
+  html.dark .modal{background:#0f172a;border-color:#1e293b}
+  html.dark .toast.ok{background:rgba(6,78,59,.92);border-color:rgba(16,185,129,.4);color:#d1fae5}
+  html.dark .toast.err{background:rgba(136,19,55,.92);border-color:rgba(244,63,94,.4);color:#ffe4e6}
+  html.dark .toast.info{background:#1e293b;border-color:#334155;color:#f1f5f9}
+  html.dark footer{background:rgba(15,23,42,.8)!important;border-top-color:#1e293b!important}
+  .switch-track{position:relative;width:34px;height:20px;border-radius:999px;background:#334155;transition:background .15s;flex-shrink:0}
+  .switch-track.on{background:#2563eb}
+  .switch-thumb{position:absolute;top:2px;left:2px;width:16px;height:16px;border-radius:50%;background:#fff;transition:transform .15s}
+  .switch-track.on .switch-thumb{transform:translateX(14px)}
+
+  @media print{
+    body,html.dark body{background:#fff!important;color:#0f172a!important}
+    html.dark .card,html.dark .section,html.dark table,html.dark th,html.dark td{background:#fff!important;color:#0f172a!important;border-color:#cbd5e1!important}
+    .sidebar,.topbar,.no-print,.toast-wrap,.sidebar-backdrop{display:none!important}
+    .workspace{max-width:100%!important;padding:0!important;margin:0!important}
+    .section,.card{box-shadow:none!important;border-color:#cbd5e1!important;break-inside:avoid}
+    .table-scroll{max-height:none!important;overflow:visible!important}
+    .print-only{display:block!important}
+  }
+</style>
+<script>try{if(localStorage.getItem("theme")==="dark")document.documentElement.classList.add("dark");}catch(e){}</script>
+</head>
+<body>
+<div class="shell">
+  <div id="sidebarBackdrop" class="sidebar-backdrop" onclick="toggleMobileMenu(false)"></div>
+
+  <aside id="sidebar" class="sidebar">
+    <div class="sidebar-brand">
+      <span id="brandTitle">نظام إدارة الحركة والنقل</span>
+      <button type="button" class="sidebar-close" onclick="toggleMobileMenu(false)" aria-label="Close">✕</button>
+    </div>
+
+    <nav class="sidebar-nav" aria-label="Primary Navigation">
+      <button type="button" id="nav-dashboard" class="nav-btn active" onclick="showPage('dashboard')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="3" width="7" height="9"/><rect x="14" y="3" width="7" height="5"/><rect x="14" y="12" width="7" height="9"/><rect x="3" y="16" width="7" height="5"/></svg>
+        <span data-i18n="home">الرئيسية</span>
+      </button>
+      <button type="button" id="nav-trips" class="nav-btn" onclick="showPage('trips')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><path d="M12 8v8M8 12h8"/></svg>
+        <span data-i18n="trips">تسجيل نقلة</span>
+      </button>
+      <button type="button" id="nav-trucks" class="nav-btn" onclick="showPage('trucks')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 18V6a2 2 0 0 0-2-2H4a2 2 0 0 0-2 2v11a1 1 0 0 0 1 1h2"/><path d="M15 18H9"/><path d="M19 18h2a1 1 0 0 0 1-1v-3.65a1 1 0 0 0-.22-.624l-3.48-4.35A1 1 0 0 0 17.52 8H14"/><circle cx="17" cy="18" r="2"/><circle cx="7" cy="18" r="2"/></svg>
+        <span data-i18n="trucks">السيارات</span>
+      </button>
+      <button type="button" id="nav-drivers" class="nav-btn" onclick="showPage('drivers')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/></svg>
+        <span data-i18n="drivers">السائقين</span>
+      </button>
+      <button type="button" id="nav-reports" class="nav-btn" onclick="showPage('reports')">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M18 17V9"/><path d="M13 17V5"/><path d="M8 17v-3"/></svg>
+        <span data-i18n="reports">التقارير</span>
+      </button>
+    </nav>
+
+    <div class="sidebar-foot">
+      <div style="border:1px solid var(--slate-800);background:rgba(2,6,23,.45);border-radius:8px;padding:8px 12px">
+        <div style="font-size:11px;color:var(--slate-400)" data-i18n="managedByLabel">تحت إدارة</div>
+        <div style="margin-top:2px;font-size:12px;font-weight:700;color:#fff" data-i18n="managedByName">أحمد طارق</div>
+      </div>
+      <div id="todayDisplay" class="sidebar-date tabular"></div>
+      <button type="button" id="cloudSyncBtn" class="lang-btn" onclick="handleCloudSyncClick()" style="display:none">
+        <span id="cloudSyncText">مزامنة تلقائية</span>
+        <span id="cloudSyncDot" class="mono" style="color:#94a3b8">●</span>
+      </button>
+      <button type="button" id="sidebarThemeBtn" role="switch" aria-checked="false" class="lang-btn" onclick="toggleTheme()">
+        <span id="sidebarThemeText">الوضع الليلي</span>
+        <span id="sidebarThemeTrack" class="switch-track"><span class="switch-thumb"></span></span>
+      </button>
+      <button type="button" class="lang-btn" onclick="toggleLanguage()">
+        <span id="langLabel">العربية</span>
+        <span id="langAlt" class="mono" style="color:#94a3b8">EN</span>
+      </button>
+    </div>
+  </aside>
+
+  <div class="main-col">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button type="button" class="menu-btn" onclick="toggleMobileMenu(true)" aria-label="Menu">☰</button>
+        <h1 id="pageTitle">الرئيسية</h1>
+      </div>
+      <div style="display:flex;align-items:center;gap:8px;flex-shrink:0">
+        <button type="button" id="headerCloudBtn" onclick="handleCloudSyncClick()" style="display:none">
+          <span id="headerCloudText">مزامنة تلقائية</span>
+        </button>
+        <button type="button" id="headerThemeBtn" role="switch" aria-checked="false" onclick="toggleTheme()" title="الوضع الليلي">
+          <span id="headerThemeIcon">🌙</span>
+          <span id="headerThemeText">الوضع الليلي</span>
+        </button>
+        <button type="button" id="quickTripBtn" class="primary" onclick="showPage('trips')">
+          <span>+</span>
+          <span data-i18n="quickTripCta">تسجيل نقلة</span>
+        </button>
+      </div>
+    </header>
+
+    <main class="workspace">
+      <!-- DASHBOARD -->
+      <section id="page-dashboard" class="page active">
+        <div class="kpi-grid">
+          <div class="card">
+            <div class="kpi-top"><span data-i18n="totalTrucks">إجمالي السيارات</span></div>
+            <div class="kpi-val-row">
+              <span id="kpiTrucks" class="kpi-val mono">0</span>
+              <span id="kpiTrucksAvail" class="kpi-note tabular"></span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="kpi-top"><span data-i18n="totalDrivers">السائقين المتاحين</span></div>
+            <div class="kpi-val-row">
+              <span id="kpiDriversAvail" class="kpi-val mono">0</span>
+              <span id="kpiDriversTotal" class="kpi-note tabular"></span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="kpi-top"><span data-i18n="todayTrips">نقلات اليوم</span></div>
+            <div class="kpi-val-row">
+              <span id="kpiTodayTrips" class="kpi-val mono" style="color:var(--blue-600)">0</span>
+              <span id="kpiShiftSplit" class="kpi-note tabular"></span>
+            </div>
+          </div>
+          <div class="card">
+            <div class="kpi-top"><span data-i18n="totalTons">أطنان اليوم</span></div>
+            <div class="kpi-val-row">
+              <span id="kpiTodayTons" class="kpi-val mono" style="color:var(--emerald-700)">0.00</span>
+              <span class="kpi-note" data-i18n="tonsUnit">طن</span>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h2 data-i18n="smartDistribution">التوزيع الذكي للأسطول</h2>
+              <p class="section-sub" data-i18n="smartText">النظام يقترح السيارات المتاحة الأقل في عدد النقلات اليوم.</p>
+            </div>
+            <div class="seg">
+              <button type="button" id="smart-all" class="active" onclick="setSmartFilter('all')" data-i18n="allTypes">الكل</button>
+              <button type="button" id="smart-flatbed" onclick="setSmartFilter('flatbed')" data-i18n="flatbed">فرش</button>
+              <button type="button" id="smart-tipper" onclick="setSmartFilter('tipper')" data-i18n="tipper">قلاب</button>
+            </div>
+          </div>
+          <div class="section-body">
+            <div style="font-size:12px;font-weight:700;color:var(--slate-500);margin-bottom:10px" data-i18n="smartVehiclesSection">السيارات المتاحة — الأقل نقاطاً</div>
+            <div id="recommendationGrid" class="smart-grid"></div>
+            <div style="border-top:1px solid var(--border-soft);margin-top:20px;padding-top:18px">
+              <div style="font-size:12px;font-weight:700;color:var(--slate-500);margin-bottom:10px" data-i18n="smartDriversSection">السائقين المتاحين — الأقل نقاطاً</div>
+              <div id="driverRecommendationGrid" class="smart-grid"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <h2 data-i18n="recentTrips">آخر النقلات اليوم</h2>
+            <button type="button" onclick="showPage('reports')" data-i18n="viewAllReports">عرض كل التقارير ←</button>
+          </div>
+          <div id="recentTripsContainer" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- ADD TRIP -->
+      <section id="page-trips" class="page">
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h2 data-i18n="addTrip">تسجيل نقلة جديدة</h2>
+              <p class="section-sub" data-i18n="addTripSub">اختر السيارة والسائق وسجل تفاصيل الحمولة.</p>
+            </div>
+          </div>
+          <form class="section-body" onsubmit="handleAddTrip(event)">
+            <div class="form-grid">
+              <div>
+                <label class="field-lbl" data-i18n="truck">السيارة</label>
+                <div class="search-input-wrap">
+                  <input id="truckSearch" type="text" oninput="renderTruckSelect()" data-ph="searchTruckPh" placeholder="ابحث بكود السيارة أو اللوحة..." />
+                </div>
+                <select id="tripTruck" required></select>
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="driver">السائق</label>
+                <div class="search-input-wrap">
+                  <input id="driverSearch" type="text" oninput="renderDriverSelect()" data-ph="searchDriverPh" placeholder="ابحث باسم السائق..." />
+                </div>
+                <select id="tripDriver" required></select>
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="date">التاريخ</label>
+                <input id="tripDate" type="date" required class="mono" />
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="cargo">الباخرة / الحمولة</label>
+                <input id="tripCargo" type="text" data-ph="cargoPh" placeholder="اسم الباخرة أو نوع الحمولة" />
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="item">الصنف</label>
+                <input id="tripItem" type="text" data-ph="itemPh" placeholder="الصنف" />
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="berth">الرصيف</label>
+                <input id="tripBerth" type="text" data-ph="berthPh" placeholder="رقم الرصيف" />
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="destination">المخزن / الوجهة</label>
+                <input id="tripDestination" type="text" data-ph="destPh" placeholder="اسم المخزن أو الوجهة" />
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="tons">الوزن (طن)</label>
+                <input id="tripTons" type="number" step="0.01" min="0.01" required class="mono" placeholder="0.00" />
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="shift">الوردية</label>
+                <select id="tripShift">
+                  <option value="morning" data-i18n="morning">صباحي</option>
+                  <option value="night" data-i18n="night">ليلي</option>
+                </select>
+              </div>
+              <div style="grid-column:1 / -1">
+                <label class="field-lbl" data-i18n="tripTier">تصنيف المشوار (التوزيع العادل)</label>
+                <input id="tripPoints" type="hidden" value="1" />
+                <div class="seg" style="width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))">
+                  <button type="button" id="tierBtn-1" class="active" onclick="setTripPoints(1)" data-i18n="tripTierShort">قصير / عادي (1 نقطة)</button>
+                  <button type="button" id="tierBtn-1.5" onclick="setTripPoints(1.5)" data-i18n="tripTierMedium">متوسط (1.5 نقطة)</button>
+                  <button type="button" id="tierBtn-2" onclick="setTripPoints(2)" data-i18n="tripTierLong">طويل (2 نقطة)</button>
+                </div>
+              </div>
+            </div>
+            <div class="form-actions">
+              <button type="button" onclick="showPage('dashboard')" data-i18n="cancel">إلغاء</button>
+              <button type="submit" class="primary" data-i18n="saveTrip">حفظ النقلة</button>
+            </div>
+          </form>
+        </div>
+      </section>
+
+      <!-- VEHICLES -->
+      <section id="page-trucks" class="page">
+        <div class="section">
+          <div class="section-head">
+            <h2 data-i18n="addTruckTitle">إضافة سيارة جديدة</h2>
+            <button type="button" onclick="restoreDefaultFleet()" data-i18n="restoreDefaultFleet">استعادة الأسطول الافتراضي (42)</button>
+          </div>
+          <form class="section-body" onsubmit="handleAddTruck(event)">
+            <div class="form-grid-4">
+              <div>
+                <label class="field-lbl" data-i18n="code">الكود</label>
+                <input id="truckCode" type="text" required class="mono" placeholder="M023" />
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="plate">اللوحة</label>
+                <input id="truckPlate" type="text" class="mono" placeholder="4512" />
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="truckType">نوع السيارة</label>
+                <select id="truckType" required>
+                  <option value="" data-i18n="selectType">اختر النوع</option>
+                  <option value="flatbed" data-i18n="flatbed">فرش</option>
+                  <option value="tipper" data-i18n="tipper">قلاب</option>
+                </select>
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="status">الحالة</label>
+                <select id="truckStatus">
+                  <option value="available" data-i18n="available">متاحة</option>
+                  <option value="maintenance" data-i18n="maintenance">صيانة</option>
+                  <option value="stopped" data-i18n="stopped">متوقفة</option>
+                </select>
+              </div>
+              <div>
+                <button type="submit" class="primary" style="width:100%" data-i18n="addTruckBtn">+ إضافة</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h2 data-i18n="trucksList">قائمة السيارات</h2>
+              <span id="truckCountText" class="section-sub mono"></span>
+            </div>
+            <div class="toolbar">
+              <input id="truckListSearch" type="text" class="w-auto" style="min-width:170px" oninput="renderTruckTable()" data-ph="searchTruckPh" placeholder="ابحث بالكود أو اللوحة..." />
+              <select id="truckListTypeFilter" class="w-auto" onchange="renderTruckTable()">
+                <option value="all" data-i18n="allTypes">الكل</option>
+                <option value="flatbed" data-i18n="flatbed">فرش</option>
+                <option value="tipper" data-i18n="tipper">قلاب</option>
+              </select>
+              <select id="truckListStatusFilter" class="w-auto" onchange="renderTruckTable()">
+                <option value="all" data-i18n="allStatuses">كل الحالات</option>
+                <option value="available" data-i18n="available">متاحة</option>
+                <option value="maintenance" data-i18n="maintenance">صيانة</option>
+                <option value="stopped" data-i18n="stopped">متوقفة</option>
+              </select>
+            </div>
+          </div>
+          <div id="truckTable" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- DRIVERS -->
+      <section id="page-drivers" class="page">
+        <div class="section">
+          <div class="section-head">
+            <h2 data-i18n="addDriverTitle">إضافة سائق جديد</h2>
+          </div>
+          <form class="section-body" onsubmit="handleAddDriver(event)">
+            <div class="form-grid-4">
+              <div style="grid-column:span 2">
+                <label class="field-lbl" data-i18n="driverName">اسم السائق</label>
+                <input id="driverName" type="text" required data-ph="driverName" placeholder="اسم السائق" />
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="phone">رقم الهاتف</label>
+                <input id="driverPhone" type="text" class="mono" placeholder="01000000000" />
+              </div>
+              <div>
+                <label class="field-lbl" data-i18n="status">الحالة</label>
+                <select id="driverStatus">
+                  <option value="available" data-i18n="available">متاح</option>
+                  <option value="leave" data-i18n="leave">إجازة</option>
+                  <option value="stopped" data-i18n="stopped">متوقف</option>
+                </select>
+              </div>
+              <div>
+                <button type="submit" class="primary" style="width:100%" data-i18n="addDriverBtn">+ إضافة</button>
+              </div>
+            </div>
+          </form>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <div>
+              <h2 data-i18n="driversList">قائمة السائقين</h2>
+              <span id="driverCountText" class="section-sub mono"></span>
+            </div>
+            <input id="driverListSearch" type="text" class="w-auto" style="min-width:200px" oninput="renderDriverTable()" data-ph="searchDriverPh" placeholder="ابحث باسم السائق..." />
+          </div>
+          <div id="driverTable" class="table-wrap"></div>
+        </div>
+      </section>
+
+      <!-- REPORTS -->
+      <section id="page-reports" class="page">
+        <div id="printHeader" class="print-only" style="border-bottom:1px solid #cbd5e1;padding-bottom:12px"></div>
+
+        <div class="card">
+          <div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+            <h2 style="margin:0;font-size:18px" data-i18n="dailyReport">التقرير اليومي</h2>
+            <div class="toolbar no-print">
+              <input id="reportDate" type="date" class="w-auto mono" onchange="resetCargoAndRenderReport()" />
+              <select id="reportShift" class="w-auto" onchange="renderReport()">
+                <option value="all" data-i18n="allShifts">كل الورديات</option>
+                <option value="morning" data-i18n="morning">صباحي</option>
+                <option value="night" data-i18n="night">ليلي</option>
+              </select>
+              <select id="reportCargo" class="w-auto" onchange="renderReport()">
+                <option value="all" data-i18n="allCargos">كل البواخر / الحمولات</option>
+              </select>
+              <button type="button" class="dark" onclick="window.print()" data-i18n="printReport">طباعة / PDF</button>
+              <button type="button" class="primary" onclick="exportCSV(true)" data-i18n="exportSelectedCSV">تصدير CSV (لليوم)</button>
+              <button type="button" onclick="exportCSV(false)" data-i18n="exportAllCSV">تصدير الكل CSV</button>
+              <button type="button" class="danger-soft" onclick="clearDateTrips()" data-i18n="deleteDayTrips">حذف نقلات اليوم</button>
+            </div>
+          </div>
+
+          <div class="kpi-grid" style="margin-top:20px;padding-top:16px;border-top:1px solid var(--border-soft)">
+            <div>
+              <div class="kpi-top"><span data-i18n="todayTrips">نقلات اليوم</span></div>
+              <div id="repTripsCount" class="mono" style="margin-top:4px;font-size:24px;font-weight:700">0</div>
+            </div>
+            <div>
+              <div class="kpi-top"><span data-i18n="totalTons">إجمالي الأطنان</span></div>
+              <div id="repTonsCount" class="mono" style="margin-top:4px;font-size:24px;font-weight:700;color:var(--emerald-700)">0.00</div>
+            </div>
+            <div>
+              <div class="kpi-top"><span data-i18n="morningTrips">نقلات صباحي</span></div>
+              <div id="repMorningCount" class="mono" style="margin-top:4px;font-size:24px;font-weight:700;color:var(--blue-600)">0</div>
+            </div>
+            <div>
+              <div class="kpi-top"><span data-i18n="nightTrips">نقلات ليلي</span></div>
+              <div id="repNightCount" class="mono" style="margin-top:4px;font-size:24px;font-weight:700;color:var(--slate-700)">0</div>
+            </div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <h3 data-i18n="cargoSummaryTitle">ملخص البواخر والأصناف</h3>
+          </div>
+          <div id="cargoSummaryWrap" class="table-wrap"></div>
+        </div>
+
+        <div class="split-2">
+          <div class="section">
+            <div class="section-head">
+              <h3 data-i18n="vehicleSummary">تقرير السيارات</h3>
+              <button type="button" id="toggleActiveVehiclesBtn" class="no-print" onclick="toggleShowActiveVehicles()"></button>
+            </div>
+            <div id="vehicleSummaryWrap" class="table-scroll"></div>
+          </div>
+
+          <div class="section">
+            <div class="section-head">
+              <h3 data-i18n="driverSummary">تقرير السائقين</h3>
+            </div>
+            <div id="driverSummaryWrap" class="table-scroll"></div>
+          </div>
+        </div>
+
+        <div class="section">
+          <div class="section-head">
+            <h3 data-i18n="tripLog">سجل النقلات</h3>
+            <span id="tripLogBadge" class="mono" style="font-size:12px;color:var(--slate-500)"></span>
+          </div>
+          <div id="reportTripLogWrap" class="table-wrap"></div>
+        </div>
+
+        <div class="card no-print" style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:12px">
+          <h3 style="margin:0;font-size:14px;font-weight:700" data-i18n="backupTitle">النسخ الاحتياطي للبيانات (JSON)</h3>
+          <div class="toolbar">
+            <button type="button" onclick="exportBackup()" data-i18n="exportBackup">تصدير نسخة احتياطية</button>
+            <input id="backupInput" type="file" accept="application/json,.json" style="display:none" onchange="importBackup(event)" />
+            <button type="button" onclick="document.getElementById('backupInput').click()" data-i18n="importBackup">استعادة نسخة احتياطية</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="no-print" style="border-top:1px solid var(--border);background:rgba(255,255,255,.75);padding:12px 24px">
+      <div style="max-width:1280px;margin:0 auto;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;font-size:12px;color:var(--slate-500)">
+        <span data-i18n="brandTitle">نظام إدارة الحركة والنقل</span>
+        <span><span data-i18n="managedByLabel">تحت إدارة</span> <strong style="color:var(--slate-900)" data-i18n="managedByName">أحمد طارق</strong></span>
+      </div>
+    </footer>
+  </div>
+</div>
+
+<!-- EDIT TRIP MODAL -->
+<div id="editModal" class="modal-backdrop" onclick="if(event.target===this)closeEditModal()">
+  <div class="modal">
+    <div class="modal-head">
+      <h3 data-i18n="editTripTitle">تعديل بيانات النقلة</h3>
+      <button type="button" class="icon-btn" onclick="closeEditModal()">✕</button>
+    </div>
+    <form onsubmit="saveEditedTrip(event)">
+      <div class="modal-body">
+        <input id="editTripId" type="hidden" />
+        <div class="form-grid" style="grid-template-columns:repeat(auto-fit,minmax(200px,1fr))">
+          <div><label class="field-lbl" data-i18n="truck">السيارة</label><select id="editTruck" required></select></div>
+          <div><label class="field-lbl" data-i18n="driver">السائق</label><select id="editDriver" required></select></div>
+          <div><label class="field-lbl" data-i18n="date">التاريخ</label><input id="editDate" type="date" required class="mono" /></div>
+          <div><label class="field-lbl" data-i18n="time">الوقت</label><input id="editTime" type="text" required class="mono" /></div>
+          <div><label class="field-lbl" data-i18n="cargo">الباخرة / الحمولة</label><input id="editCargo" type="text" /></div>
+          <div><label class="field-lbl" data-i18n="item">الصنف</label><input id="editItem" type="text" /></div>
+          <div><label class="field-lbl" data-i18n="berth">الرصيف</label><input id="editBerth" type="text" /></div>
+          <div><label class="field-lbl" data-i18n="destination">المخزن / الوجهة</label><input id="editDest" type="text" /></div>
+          <div><label class="field-lbl" data-i18n="tons">الوزن (طن)</label><input id="editTons" type="number" step="0.01" min="0" required class="mono" /></div>
+          <div>
+            <label class="field-lbl" data-i18n="shift">الوردية</label>
+            <select id="editShift">
+              <option value="morning" data-i18n="morning">صباحي</option>
+              <option value="night" data-i18n="night">ليلي</option>
+            </select>
+          </div>
+          <div style="grid-column:1 / -1">
+            <label class="field-lbl" data-i18n="tripTier">تصنيف المشوار (التوزيع العادل)</label>
+            <input id="editPoints" type="hidden" value="1" />
+            <div class="seg" style="width:100%;display:grid;grid-template-columns:repeat(3,minmax(0,1fr))">
+              <button type="button" id="editTierBtn-1" class="active" onclick="setEditPoints(1)" data-i18n="tripTierShort">قصير / عادي (1 نقطة)</button>
+              <button type="button" id="editTierBtn-1.5" onclick="setEditPoints(1.5)" data-i18n="tripTierMedium">متوسط (1.5 نقطة)</button>
+              <button type="button" id="editTierBtn-2" onclick="setEditPoints(2)" data-i18n="tripTierLong">طويل (2 نقطة)</button>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="modal-foot">
+        <button type="button" onclick="closeEditModal()" data-i18n="cancel">إلغاء</button>
+        <button type="submit" class="primary" data-i18n="saveChanges">حفظ التعديلات</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<!-- CONFIRM MODAL -->
+<div id="confirmModal" class="modal-backdrop" onclick="if(event.target===this)closeConfirm()">
+  <div class="modal sm">
+    <div class="modal-head">
+      <h3 id="confirmTitle">تأكيد</h3>
+      <button type="button" class="icon-btn" onclick="closeConfirm()">✕</button>
+    </div>
+    <div class="modal-body">
+      <p id="confirmMessage" style="margin:0;font-size:14px;color:var(--slate-700)"></p>
+    </div>
+    <div class="modal-foot">
+      <button type="button" onclick="closeConfirm()" data-i18n="cancel">إلغاء</button>
+      <button type="button" id="confirmOkBtn" class="danger-soft" onclick="execConfirm()" data-i18n="confirm">تأكيد</button>
+    </div>
+  </div>
+</div>
+
+<div id="toastWrap" class="toast-wrap"></div>
+
+<!-- SNAPSHOT_PLACEHOLDER -->
+
+<script>
+const DEFAULT_TRUCKS=[
+  {code:"M001",plate:"8291",type:"flatbed"},{code:"M002",plate:"3528",type:"flatbed"},{code:"M003",plate:"2371",type:"flatbed"},
+  {code:"M004",plate:"1326",type:"flatbed"},{code:"M005",plate:"1327",type:"flatbed"},{code:"M006",plate:"5461",type:"flatbed"},
+  {code:"M007",plate:"3695",type:"tipper"},{code:"M008",plate:"1476",type:"tipper"},{code:"M009",plate:"1478",type:"tipper"},
+  {code:"M010",plate:"1932",type:"tipper"},{code:"M011",plate:"9238",type:"tipper"},{code:"M012",plate:"9237",type:"tipper"},
+  {code:"M013",plate:"9241",type:"tipper"},{code:"M014",plate:"9264",type:"tipper"},{code:"M015",plate:"9312",type:"tipper"},
+  {code:"M016",plate:"9287",type:"tipper"},{code:"M017",plate:"1682",type:"tipper"},{code:"M018",plate:"1683",type:"tipper"},
+  {code:"M019",plate:"1786",type:"tipper"},{code:"M020",plate:"1684",type:"tipper"},{code:"M021",plate:"8374",type:"tipper"},
+  {code:"M022",plate:"8359",type:"tipper"},
+  {code:"B001",plate:"2896",type:"tipper"},{code:"B002",plate:"3596",type:"tipper"},{code:"B003",plate:"3564",type:"tipper"},
+  {code:"B004",plate:"3251",type:"tipper"},{code:"B005",plate:"2897",type:"tipper"},{code:"B006",plate:"2895",type:"tipper"},
+  {code:"B007",plate:"3249",type:"tipper"},{code:"B008",plate:"3256",type:"tipper"},{code:"B009",plate:"3254",type:"tipper"},
+  {code:"B010",plate:"3517",type:"tipper"},{code:"B011",plate:"9216",type:"tipper"},{code:"B012",plate:"9258",type:"tipper"},
+  {code:"B013",plate:"9263",type:"tipper"},{code:"B014",plate:"9285",type:"tipper"},{code:"B015",plate:"9286",type:"tipper"},
+  {code:"B016",plate:"1389",type:"tipper"},{code:"B017",plate:"1394",type:"tipper"},{code:"B018",plate:"1392",type:"tipper"},
+  {code:"B019",plate:"1728",type:"tipper"},{code:"B020",plate:"1729",type:"tipper"}
+];
+
+const I18N={
+  ar:{
+    brandTitle:"نظام إدارة الحركة والنقل",home:"الرئيسية",trips:"تسجيل نقلة",trucks:"السيارات",drivers:"السائقين",reports:"التقارير",quickTripCta:"تسجيل نقلة",
+    totalTrucks:"إجمالي السيارات",availableOfTotal:"متاحة",totalDrivers:"السائقين المتاحين",ofTotal:"من أصل",todayTrips:"نقلات اليوم",totalTons:"أطنان اليوم",tonsUnit:"طن",
+    smartDistribution:"التوزيع العادل للأسطول",smartText:"يرشح السيارات والسائقين المتاحين الأقل نقاطاً اليوم (قصير 1 · متوسط 1.5 · طويل 2) بدون أفضلية للوقت.",
+    allTypes:"الكل",flatbed:"فرش",tipper:"قلاب",recentTrips:"آخر النقلات اليوم",viewAllReports:"عرض كل التقارير ←",assignTrip:"اختيار السيارة",assignDriverTrip:"اختيار السائق",
+    smartVehiclesSection:"السيارات المتاحة — الأقل نقاطاً",smartDriversSection:"السائقين المتاحين — الأقل نقاطاً",
+    pointsLabel:"النقاط",pointsToday:"نقاط اليوم",tripTier:"تصنيف المشوار (التوزيع العادل)",tripTierShort:"قصير / عادي (1 نقطة)",tripTierMedium:"متوسط (1.5 نقطة)",tripTierLong:"طويل (2 نقطة)",
+    addTrip:"تسجيل نقلة جديدة",addTripSub:"اختر السيارة والسائق وسجل تفاصيل الحمولة.",
+    truck:"السيارة",driver:"السائق",date:"التاريخ",time:"الوقت",cargo:"الباخرة / الحمولة",item:"الصنف",berth:"الرصيف",destination:"المخزن / الوجهة",tons:"الوزن (طن)",shift:"الوردية",
+    morning:"صباحي",night:"ليلي",saveTrip:"حفظ النقلة",cancel:"إلغاء",confirm:"تأكيد",
+    selectTruck:"اختر السيارة",selectDriver:"اختر السائق",searchTruckPh:"ابحث بكود السيارة أو اللوحة...",searchDriverPh:"ابحث باسم السائق...",
+    cargoPh:"اسم الباخرة أو نوع الحمولة",itemPh:"الصنف",berthPh:"رقم الرصيف",destPh:"اسم المخزن أو الوجهة",
+    addTruckTitle:"إضافة سيارة جديدة",restoreDefaultFleet:"استعادة الأسطول الافتراضي (42)",code:"الكود",plate:"اللوحة",truckType:"نوع السيارة",selectType:"اختر النوع",
+    status:"الحالة",available:"متاحة",maintenance:"صيانة",stopped:"متوقفة",leave:"إجازة",addTruckBtn:"+ إضافة",trucksList:"قائمة السيارات",allStatuses:"كل الحالات",
+    addDriverTitle:"إضافة سائق جديد",driverName:"اسم السائق",phone:"رقم الهاتف",addDriverBtn:"+ إضافة",driversList:"قائمة السائقين",
+    dailyReport:"التقرير اليومي",allShifts:"كل الورديات",allCargos:"كل البواخر / الحمولات",printReport:"طباعة / PDF",exportSelectedCSV:"تصدير CSV (لليوم)",exportAllCSV:"تصدير الكل CSV",
+    deleteDayTrips:"حذف نقلات اليوم",morningTrips:"نقلات صباحي",nightTrips:"نقلات ليلي",
+    cargoSummaryTitle:"ملخص البواخر والأصناف",vehicleSummary:"تقرير السيارات",driverSummary:"تقرير السائقين",tripLog:"سجل النقلات",
+    showAllVehicles:"عرض كل السيارات",showActiveOnly:"النشطة فقط",backupTitle:"النسخ الاحتياطي للبيانات (JSON)",exportBackup:"تصدير نسخة احتياطية",importBackup:"استعادة نسخة احتياطية",
+    actions:"الإجراءات",edit:"تعديل",delete:"حذف",save:"حفظ",tripsNumber:"النقلات",tripsUnit:"نقلة",
+    editTripTitle:"تعديل بيانات النقلة",saveChanges:"حفظ التعديلات",noData:"لا توجد بيانات مسجلة",
+    unspecifiedCargo:"بدون باخرة محددة",unspecifiedItem:"غير محدد",
+    msgSaved:"تم حفظ النقلة بنجاح",msgUpdated:"تم تحديث البيانات بنجاح",msgDeleted:"تم الحذف بنجاح",msgRestored:"تمت استعادة البيانات",
+    errDupTruck:"كود السيارة مسجل بالفعل",errDupDriver:"اسم السائق مسجل بالفعل",errReq:"يرجى ملء الحقول المطلوبة بشكل صحيح",
+    confirmDelTruck:"هل تريد حذف السيارة",confirmDelDriver:"هل تريد حذف السائق",confirmDelTrip:"هل تريد حذف هذه النقلة؟",confirmClearDay:"هل تريد حذف جميع نقلات يوم",
+    managedByLabel:"تحت إدارة",managedByName:"أحمد طارق",
+    darkMode:"الوضع الليلي",lightMode:"الوضع النهاري",
+    cloudConnected:"تحديث تلقائي متصل",cloudConnectBtn:"تفعيل التحديث التلقائي (Google)",cloudOffline:"وضع محلي (بدون مزامنة)",cloudSignInNeedHost:"للمزامنة التلقائية المباشرة افتح الملف عبر رابط ويب (https) وسجل بحساب المالك",cloudAccessDenied:"هذا الملف مخصص للمالك أو المصرح لهم فقط"
+  },
+  en:{
+    brandTitle:"Fleet & Dispatch",home:"Dashboard",trips:"Add Trip",trucks:"Vehicles",drivers:"Drivers",reports:"Reports",quickTripCta:"Add Trip",
+    totalTrucks:"Total Vehicles",availableOfTotal:"available",totalDrivers:"Available Drivers",ofTotal:"of",todayTrips:"Today's Trips",totalTons:"Today's Tons",tonsUnit:"tons",
+    smartDistribution:"Fair Fleet Dispatch",smartText:"Ranks available vehicles and drivers by lowest route points today (Short 1 · Medium 1.5 · Long 2) with no time priority.",
+    allTypes:"All",flatbed:"Flatbed",tipper:"Tipper",recentTrips:"Recent Trips Today",viewAllReports:"View All Reports →",assignTrip:"Select Vehicle",assignDriverTrip:"Select Driver",
+    smartVehiclesSection:"Available Vehicles — Lowest Points",smartDriversSection:"Available Drivers — Lowest Points",
+    pointsLabel:"Points",pointsToday:"Points Today",tripTier:"Route Tier (Fair Dispatch)",tripTierShort:"Short / Normal (1 pt)",tripTierMedium:"Medium (1.5 pts)",tripTierLong:"Long (2 pts)",
+    addTrip:"Record New Trip",addTripSub:"Select a vehicle and driver, then enter load details.",
+    truck:"Vehicle",driver:"Driver",date:"Date",time:"Time",cargo:"Vessel / Cargo",item:"Item",berth:"Berth",destination:"Warehouse / Destination",tons:"Weight (Tons)",shift:"Shift",
+    morning:"Morning",night:"Night",saveTrip:"Save Trip",cancel:"Cancel",confirm:"Confirm",
+    selectTruck:"Select vehicle",selectDriver:"Select driver",searchTruckPh:"Search by code or plate...",searchDriverPh:"Search driver name...",
+    cargoPh:"Vessel name or cargo type",itemPh:"Material / Item",berthPh:"Berth #",destPh:"Warehouse or destination",
+    addTruckTitle:"Add New Vehicle",restoreDefaultFleet:"Restore Default Fleet (42)",code:"Code",plate:"Plate",truckType:"Vehicle Type",selectType:"Select type",
+    status:"Status",available:"Available",maintenance:"Maintenance",stopped:"Stopped",leave:"On Leave",addTruckBtn:"+ Add",trucksList:"Vehicles List",allStatuses:"All Statuses",
+    addDriverTitle:"Add New Driver",driverName:"Driver Name",phone:"Phone",addDriverBtn:"+ Add",driversList:"Drivers List",
+    dailyReport:"Daily Operations Report",allShifts:"All Shifts",allCargos:"All Vessels / Cargos",printReport:"Print / PDF",exportSelectedCSV:"Export CSV (Day)",exportAllCSV:"Export All CSV",
+    deleteDayTrips:"Clear Day Trips",morningTrips:"Morning Trips",nightTrips:"Night Trips",
+    cargoSummaryTitle:"Vessel / Cargo & Item Summary",vehicleSummary:"Vehicle Summary",driverSummary:"Driver Summary",tripLog:"Trip Log",
+    showAllVehicles:"Show All Vehicles",showActiveOnly:"Active Only",backupTitle:"JSON Backup & Restore",exportBackup:"Export Backup",importBackup:"Restore Backup",
+    actions:"Actions",edit:"Edit",delete:"Delete",save:"Save",tripsNumber:"Trips",tripsUnit:"trips",
+    editTripTitle:"Edit Trip Record",saveChanges:"Save Changes",noData:"No data found",
+    unspecifiedCargo:"Unspecified Vessel",unspecifiedItem:"Unspecified",
+    msgSaved:"Trip recorded successfully",msgUpdated:"Updated successfully",msgDeleted:"Deleted successfully",msgRestored:"Data restored",
+    errDupTruck:"Vehicle code already exists",errDupDriver:"Driver name already exists",errReq:"Please fill required fields properly",
+    confirmDelTruck:"Delete vehicle",confirmDelDriver:"Delete driver",confirmDelTrip:"Delete this trip record?",confirmClearDay:"Delete all trips on",
+    managedByLabel:"Managed by",managedByName:"Ahmed Tarek",
+    darkMode:"Dark Mode",lightMode:"Light Mode",
+    cloudConnected:"Live Auto-Sync Active",cloudConnectBtn:"Enable Live Auto-Sync (Google)",cloudOffline:"Local Mode",cloudSignInNeedHost:"Open over http(s) and sign in as owner for live auto-sync",cloudAccessDenied:"Access restricted to owner or authorized team"
+  }
+};
+
+function genId(){
+  if(window.crypto&&crypto.randomUUID)return crypto.randomUUID();
+  return Date.now()+"-"+Math.random().toString(36).slice(2,9);
+}
+function getLocalDate(d=new Date()){
+  return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0");
+}
+function esc(s){return String(s??"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");}
+function t(k){return(I18N[lang]||I18N.ar)[k]||k;}
+function normalizePoints(v){const n=Number(v);if(n===2)return 2;if(n===1.5)return 1.5;return 1;}
+
+let lang=localStorage.getItem("language")==="en"?"en":"ar";
+let theme=localStorage.getItem("theme")==="dark"?"dark":"light";
+let activePage="dashboard";
+let smartFilter="all";
+let showActiveVehiclesOnly=true;
+let editingTruckId=null;
+let editingDriverId=null;
+let confirmAction=null;
+let todayDate=getLocalDate();
+
+// Seed or restore snapshot if localStorage hasn't been initialized yet (or has no trips while snapshot does)
+const snap=window.__INITIAL_SNAPSHOT__||null;
+const existingTripsRaw=localStorage.getItem("trips");
+const hasLocalTrips=existingTripsRaw&&existingTripsRaw!=="[]"&&existingTripsRaw!=="null";
+if(snap&&Array.isArray(snap.vehicles)&&(!localStorage.getItem("fleet_seeded_v1")||(!hasLocalTrips&&Array.isArray(snap.trips)&&snap.trips.length>0))){
+  localStorage.setItem("trucks",JSON.stringify(snap.vehicles));
+  localStorage.setItem("drivers",JSON.stringify(snap.drivers||[]));
+  localStorage.setItem("trips",JSON.stringify(snap.trips||[]));
+  if(snap.lang==="en"||snap.lang==="ar"){lang=snap.lang;localStorage.setItem("language",lang);}
+  if(snap.theme==="dark"||snap.theme==="light"){theme=snap.theme;localStorage.setItem("theme",theme);}
+  localStorage.setItem("fleet_seeded_v1","true");
+}
+
+let trucks=JSON.parse(localStorage.getItem("trucks")||"[]");
+let drivers=JSON.parse(localStorage.getItem("drivers")||"[]");
+let trips=JSON.parse(localStorage.getItem("trips")||"[]");
+
+if(!localStorage.getItem("fleet_seeded_v1")){
+  if(trucks.length===0){
+    trucks=DEFAULT_TRUCKS.map(x=>({id:genId(),code:x.code,plate:x.plate,type:x.type,status:"available"}));
+  }else{
+    const set=new Set(trucks.map(x=>String(x.code||"").toUpperCase()));
+    DEFAULT_TRUCKS.forEach(x=>{if(!set.has(x.code))trucks.push({id:genId(),code:x.code,plate:x.plate,type:x.type,status:"available"});});
+  }
+  localStorage.setItem("trucks",JSON.stringify(trucks));
+  localStorage.setItem("fleet_seeded_v1","true");
+}
+
+function saveAll(){
+  localStorage.setItem("trucks",JSON.stringify(trucks));
+  localStorage.setItem("drivers",JSON.stringify(drivers));
+  localStorage.setItem("trips",JSON.stringify(trips));
+}
+
+function toast(msg,type="info"){
+  const wrap=document.getElementById("toastWrap");
+  const el=document.createElement("div");
+  el.className="toast "+(type==="ok"?"ok":type==="err"?"err":"info");
+  el.textContent=msg;
+  wrap.appendChild(el);
+  setTimeout(()=>el.remove(),3200);
+}
+
+function openConfirm(title,msg,cb){
+  confirmAction=cb;
+  document.getElementById("confirmTitle").textContent=title;
+  document.getElementById("confirmMessage").textContent=msg;
+  document.getElementById("confirmModal").classList.add("open");
+}
+function closeConfirm(){confirmAction=null;document.getElementById("confirmModal").classList.remove("open");}
+function execConfirm(){if(confirmAction)confirmAction();closeConfirm();}
+
+function toggleMobileMenu(open){
+  document.getElementById("sidebar").classList.toggle("open",open);
+  document.getElementById("sidebarBackdrop").classList.toggle("open",open);
+}
+
+function showPage(id){
+  activePage=id;
+  document.querySelectorAll(".page").forEach(p=>p.classList.remove("active"));
+  document.getElementById("page-"+id).classList.add("active");
+  document.querySelectorAll(".nav-btn").forEach(b=>b.classList.remove("active"));
+  document.getElementById("nav-"+id).classList.add("active");
+  document.getElementById("quickTripBtn").style.display=id==="trips"?"none":"inline-flex";
+  updatePageTitle();
+  toggleMobileMenu(false);
+  renderAll();
+}
+
+function updatePageTitle(){
+  const map={dashboard:"home",trips:"trips",trucks:"trucks",drivers:"drivers",reports:"reports"};
+  document.getElementById("pageTitle").textContent=t(map[activePage]||"home");
+}
+
+function toggleLanguage(){
+  lang=lang==="ar"?"en":"ar";
+  localStorage.setItem("language",lang);
+  applyLanguage();
+  renderAll();
+}
+
+function applyTheme(){
+  const isDark=theme==="dark";
+  document.documentElement.classList.toggle("dark",isDark);
+  const sBtn=document.getElementById("sidebarThemeBtn");
+  const sTxt=document.getElementById("sidebarThemeText");
+  const sTrack=document.getElementById("sidebarThemeTrack");
+  const hBtn=document.getElementById("headerThemeBtn");
+  const hIco=document.getElementById("headerThemeIcon");
+  const hTxt=document.getElementById("headerThemeText");
+  if(sBtn)sBtn.setAttribute("aria-checked",isDark?"true":"false");
+  if(sTxt)sTxt.textContent=isDark?t("lightMode"):t("darkMode");
+  if(sTrack)sTrack.classList.toggle("on",isDark);
+  if(hBtn){hBtn.setAttribute("aria-checked",isDark?"true":"false");hBtn.title=isDark?t("lightMode"):t("darkMode");}
+  if(hIco)hIco.textContent=isDark?"☀️":"🌙";
+  if(hTxt)hTxt.textContent=isDark?t("lightMode"):t("darkMode");
+}
+
+function toggleTheme(){
+  theme=theme==="dark"?"light":"dark";
+  localStorage.setItem("theme",theme);
+  applyTheme();
+}
+
+function applyLanguage(){
+  document.documentElement.lang=lang;
+  document.documentElement.dir=lang==="ar"?"rtl":"ltr";
+  document.getElementById("brandTitle").textContent=t("brandTitle");
+  document.getElementById("langLabel").textContent=lang==="ar"?"العربية":"English";
+  document.getElementById("langAlt").textContent=lang==="ar"?"EN":"AR";
+  document.querySelectorAll("[data-i18n]").forEach(el=>{
+    const k=el.getAttribute("data-i18n");
+    if(k)el.textContent=t(k);
+  });
+  document.querySelectorAll("[data-ph]").forEach(el=>{
+    const k=el.getAttribute("data-ph");
+    if(k)el.placeholder=t(k);
+  });
+  applyTheme();
+  updatePageTitle();
+}
+
+function setSmartFilter(type){
+  smartFilter=type;
+  ["all","flatbed","tipper"].forEach(k=>document.getElementById("smart-"+k).classList.toggle("active",k===type));
+  renderDashboard();
+}
+
+function setTripPoints(val){
+  const p=normalizePoints(val);
+  const el=document.getElementById("tripPoints");if(el)el.value=String(p);
+  [1,1.5,2].forEach(k=>{const b=document.getElementById("tierBtn-"+k);if(b)b.classList.toggle("active",k===p);});
+}
+function setEditPoints(val){
+  const p=normalizePoints(val);
+  const el=document.getElementById("editPoints");if(el)el.value=String(p);
+  [1,1.5,2].forEach(k=>{const b=document.getElementById("editTierBtn-"+k);if(b)b.classList.toggle("active",k===p);});
+}
+
+function quickAssign(truckId){
+  showPage("trips");
+  document.getElementById("truckSearch").value="";
+  renderTruckSelect();
+  document.getElementById("tripTruck").value=truckId;
+}
+function quickAssignDriver(driverId){
+  showPage("trips");
+  document.getElementById("driverSearch").value="";
+  renderDriverSelect();
+  document.getElementById("tripDriver").value=driverId;
+}
+
+function handleAddTrip(e){
+  e.preventDefault();
+  const truckId=document.getElementById("tripTruck").value;
+  const driverId=document.getElementById("tripDriver").value;
+  const date=document.getElementById("tripDate").value||todayDate;
+  const cargo=document.getElementById("tripCargo").value.trim();
+  const item=document.getElementById("tripItem").value.trim();
+  const berth=document.getElementById("tripBerth").value.trim();
+  const destination=document.getElementById("tripDestination").value.trim();
+  const tons=parseFloat(document.getElementById("tripTons").value);
+  const shift=document.getElementById("tripShift").value==="night"?"night":"morning";
+  const points=normalizePoints(document.getElementById("tripPoints")?document.getElementById("tripPoints").value:1);
+  const tr=trucks.find(v=>String(v.id)===String(truckId));
+  const dr=drivers.find(d=>String(d.id)===String(driverId));
+  if(!tr||!dr||!(tons>=0)||Number.isNaN(tons)){toast(t("errReq"),"err");return;}
+  const newTrip={
+    id:genId(),date,time:new Date().toLocaleTimeString([],{hour:"2-digit",minute:"2-digit"}),
+    truckId:tr.id,truck:tr.code,driverId:dr.id,driver:dr.name,cargo,item,berth,destination,tons,shift,points
+  };
+  if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+    window.__CLOUD_SYNC__.createTrip(newTrip);
+  }else{
+    trips.push(newTrip);
+    saveAll();
+  }
+  ["truckSearch","driverSearch","tripTons"].forEach(id=>document.getElementById(id).value="");
+  document.getElementById("tripTruck").value="";
+  document.getElementById("tripDriver").value="";
+  setTripPoints(1);
+  toast(t("msgSaved"),"ok");
+  renderAll();
+}
+
+function openEditTrip(id){
+  const tr=trips.find(x=>String(x.id)===String(id));
+  if(!tr)return;
+  document.getElementById("editTripId").value=tr.id;
+  document.getElementById("editTruck").innerHTML=trucks.map(v=>`<option value="${esc(v.id)}">${esc(v.code)}${v.plate?" - "+esc(v.plate):""}</option>`).join("");
+  document.getElementById("editDriver").innerHTML=drivers.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
+  document.getElementById("editTruck").value=tr.truckId;
+  document.getElementById("editDriver").value=tr.driverId;
+  document.getElementById("editDate").value=tr.date;
+  document.getElementById("editTime").value=tr.time;
+  document.getElementById("editCargo").value=tr.cargo||"";
+  document.getElementById("editItem").value=tr.item||"";
+  document.getElementById("editBerth").value=tr.berth||"";
+  document.getElementById("editDest").value=tr.destination||"";
+  document.getElementById("editTons").value=tr.tons;
+  document.getElementById("editShift").value=tr.shift||"morning";
+  setEditPoints(tr.points);
+  document.getElementById("editModal").classList.add("open");
+}
+function closeEditModal(){document.getElementById("editModal").classList.remove("open");}
+function saveEditedTrip(e){
+  e.preventDefault();
+  const id=document.getElementById("editTripId").value;
+  const idx=trips.findIndex(x=>String(x.id)===String(id));
+  if(idx<0)return;
+  const truckId=document.getElementById("editTruck").value;
+  const driverId=document.getElementById("editDriver").value;
+  const tons=parseFloat(document.getElementById("editTons").value);
+  if(Number.isNaN(tons)||tons<0){toast(t("errReq"),"err");return;}
+  const v=trucks.find(x=>String(x.id)===String(truckId));
+  const d=drivers.find(x=>String(x.id)===String(driverId));
+  const points=normalizePoints(document.getElementById("editPoints")?document.getElementById("editPoints").value:1);
+  const patch={
+    truckId:v?v.id:trips[idx].truckId,
+    truck:v?v.code:trips[idx].truck,
+    driverId:d?d.id:trips[idx].driverId,
+    driver:d?d.name:trips[idx].driver,
+    date:document.getElementById("editDate").value||trips[idx].date,
+    time:document.getElementById("editTime").value.trim()||trips[idx].time,
+    cargo:document.getElementById("editCargo").value.trim(),
+    item:document.getElementById("editItem").value.trim(),
+    berth:document.getElementById("editBerth").value.trim(),
+    destination:document.getElementById("editDest").value.trim(),
+    tons,
+    shift:document.getElementById("editShift").value==="night"?"night":"morning",
+    points
+  };
+  if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+    window.__CLOUD_SYNC__.updateTrip(id,patch);
+  }else{
+    trips[idx]={...trips[idx],...patch};
+    saveAll();
+  }
+  closeEditModal();toast(t("msgUpdated"),"ok");renderAll();
+}
+
+function deleteTrip(id){
+  openConfirm(t("delete"),t("confirmDelTrip"),()=>{
+    if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+      window.__CLOUD_SYNC__.deleteTrip(id);
+    }else{
+      trips=trips.filter(x=>String(x.id)!==String(id));
+      saveAll();
+    }
+    toast(t("msgDeleted"),"info");renderAll();
+  });
+}
+
+function handleAddTruck(e){
+  e.preventDefault();
+  const code=document.getElementById("truckCode").value.trim();
+  const plate=document.getElementById("truckPlate").value.trim();
+  const type=document.getElementById("truckType").value;
+  const status=document.getElementById("truckStatus").value||"available";
+  if(!code||!type){toast(t("errReq"),"err");return;}
+  if(trucks.some(v=>v.code.toUpperCase()===code.toUpperCase())){toast(t("errDupTruck"),"err");return;}
+  const v={id:genId(),code,plate,type,status};
+  if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+    window.__CLOUD_SYNC__.createVehicle(v);
+  }else{
+    trucks.push(v);saveAll();
+  }
+  document.getElementById("truckCode").value="";
+  document.getElementById("truckPlate").value="";
+  document.getElementById("truckType").value="";
+  toast(t("msgUpdated"),"ok");
+  renderAll();
+}
+function updateTruckStatus(id,status){
+  const v=trucks.find(x=>String(x.id)===String(id));
+  if(!v)return;
+  if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+    window.__CLOUD_SYNC__.updateVehicle(id,{status});
+  }else{
+    v.status=status;saveAll();
+  }
+  toast(t("msgUpdated"),"ok");renderAll();
+}
+function startEditTruck(id){editingTruckId=id;renderTruckTable();}
+function cancelEditTruck(){editingTruckId=null;renderTruckTable();}
+function saveEditTruck(id){
+  const code=document.getElementById("etCode-"+id).value.trim();
+  const plate=document.getElementById("etPlate-"+id).value.trim();
+  const type=document.getElementById("etType-"+id).value;
+  if(!code)return;
+  const v=trucks.find(x=>String(x.id)===String(id));
+  if(!v)return;
+  if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+    window.__CLOUD_SYNC__.updateVehicle(id,{code,plate,type});
+  }else{
+    v.code=code;v.plate=plate;v.type=type;saveAll();
+  }
+  editingTruckId=null;toast(t("msgUpdated"),"ok");renderAll();
+}
+function deleteTruck(id){
+  const v=trucks.find(x=>String(x.id)===String(id));
+  openConfirm(t("delete"),`${t("confirmDelTruck")} (${v?v.code:""})?`,()=>{
+    if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+      window.__CLOUD_SYNC__.deleteVehicle(id);
+    }else{
+      trucks=trucks.filter(x=>String(x.id)!==String(id));saveAll();
+    }
+    toast(t("msgDeleted"),"info");renderAll();
+  });
+}
+function restoreDefaultFleet(){
+  const existing=new Set(trucks.map(v=>v.code.toUpperCase()));
+  const additions=[];
+  DEFAULT_TRUCKS.forEach(d=>{
+    if(!existing.has(d.code.toUpperCase())){
+      additions.push({id:genId(),code:d.code,plate:d.plate,type:d.type,status:"available"});
+    }
+  });
+  if(additions.length>0){
+    if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+      window.__CLOUD_SYNC__.restoreVehicles(additions);
+    }else{
+      trucks.push(...additions);saveAll();
+    }
+    toast(t("msgRestored"),"ok");renderAll();
+  }else toast(t("msgUpdated"),"info");
+}
+
+function handleAddDriver(e){
+  e.preventDefault();
+  const name=document.getElementById("driverName").value.trim();
+  const phone=document.getElementById("driverPhone").value.trim();
+  const status=document.getElementById("driverStatus").value||"available";
+  if(!name){toast(t("errReq"),"err");return;}
+  if(drivers.some(d=>d.name.toLowerCase()===name.toLowerCase())){toast(t("errDupDriver"),"err");return;}
+  const d={id:genId(),name,phone,status};
+  if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+    window.__CLOUD_SYNC__.createDriver(d);
+  }else{
+    drivers.push(d);saveAll();
+  }
+  document.getElementById("driverName").value="";
+  document.getElementById("driverPhone").value="";
+  toast(t("msgUpdated"),"ok");
+  renderAll();
+}
+function updateDriverStatus(id,status){
+  const d=drivers.find(x=>String(x.id)===String(id));
+  if(!d)return;
+  if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+    window.__CLOUD_SYNC__.updateDriver(id,{status});
+  }else{
+    d.status=status;saveAll();
+  }
+  toast(t("msgUpdated"),"ok");renderAll();
+}
+function startEditDriver(id){editingDriverId=id;renderDriverTable();}
+function cancelEditDriver(){editingDriverId=null;renderDriverTable();}
+function saveEditDriver(id){
+  const name=document.getElementById("edName-"+id).value.trim();
+  const phone=document.getElementById("edPhone-"+id).value.trim();
+  if(!name)return;
+  const d=drivers.find(x=>String(x.id)===String(id));
+  if(!d)return;
+  if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+    window.__CLOUD_SYNC__.updateDriver(id,{name,phone});
+  }else{
+    d.name=name;d.phone=phone;saveAll();
+  }
+  editingDriverId=null;toast(t("msgUpdated"),"ok");renderAll();
+}
+function deleteDriver(id){
+  const d=drivers.find(x=>String(x.id)===String(id));
+  openConfirm(t("delete"),`${t("confirmDelDriver")} (${d?d.name:""})?`,()=>{
+    if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+      window.__CLOUD_SYNC__.deleteDriver(id);
+    }else{
+      drivers=drivers.filter(x=>String(x.id)!==String(id));saveAll();
+    }
+    toast(t("msgDeleted"),"info");renderAll();
+  });
+}
+
+function renderTruckSelect(){
+  const sel=document.getElementById("tripTruck"),q=document.getElementById("truckSearch").value.trim().toLowerCase(),cur=sel.value;
+  const list=trucks.filter(v=>v.status==="available"&&(!q||v.code.toLowerCase().includes(q)||(v.plate||"").toLowerCase().includes(q)));
+  sel.innerHTML=`<option value="">${t("selectTruck")}</option>`+list.map(v=>`<option value="${esc(v.id)}">${esc(v.code)}${v.plate?" - "+esc(v.plate):""}</option>`).join("");
+  if(list.length===1&&q)sel.value=list[0].id;else if(list.some(v=>String(v.id)===String(cur)))sel.value=cur;
+}
+function renderDriverSelect(){
+  const sel=document.getElementById("tripDriver"),q=document.getElementById("driverSearch").value.trim().toLowerCase(),cur=sel.value;
+  const list=drivers.filter(d=>d.status==="available"&&(!q||d.name.toLowerCase().includes(q)));
+  sel.innerHTML=`<option value="">${t("selectDriver")}</option>`+list.map(d=>`<option value="${esc(d.id)}">${esc(d.name)}</option>`).join("");
+  if(list.length===1&&q)sel.value=list[0].id;else if(list.some(d=>String(d.id)===String(cur)))sel.value=cur;
+}
+
+function renderDashboard(){
+  const tt=trips.filter(x=>x.date===todayDate);
+  const availT=trucks.filter(x=>x.status==="available").length;
+  const availD=drivers.filter(x=>x.status==="available").length;
+  const mCount=tt.filter(x=>x.shift!=="night").length;
+  const nCount=tt.filter(x=>x.shift==="night").length;
+
+  document.getElementById("kpiTrucks").textContent=trucks.length;
+  document.getElementById("kpiTrucksAvail").textContent=`${availT} ${t("availableOfTotal")}`;
+  document.getElementById("kpiDriversAvail").textContent=availD;
+  document.getElementById("kpiDriversTotal").textContent=`${t("ofTotal")} ${drivers.length}`;
+  document.getElementById("kpiTodayTrips").textContent=tt.length;
+  document.getElementById("kpiShiftSplit").textContent=`${mCount} ${t("morning")} · ${nCount} ${t("night")}`;
+  document.getElementById("kpiTodayTons").textContent=tt.reduce((s,x)=>s+Number(x.tons||0),0).toFixed(2);
+
+  const availList=trucks.filter(v=>v.status==="available"&&(smartFilter==="all"||v.type===smartFilter))
+    .map(v=>{
+      const vt=tt.filter(x=>String(x.truckId)===String(v.id));
+      return{v,pts:vt.reduce((s,x)=>s+normalizePoints(x.points),0),c:vt.length,tons:vt.reduce((s,x)=>s+Number(x.tons||0),0)};
+    })
+    .sort((a,b)=>a.pts-b.pts||a.c-b.c||a.tons-b.tons||a.v.code.localeCompare(b.v.code))
+    .slice(0,3);
+
+  const grid=document.getElementById("recommendationGrid");
+  grid.innerHTML=availList.length?availList.map((e,i)=>`
+    <div class="smart-card ${i===0?"top":""}">
+      <div>
+        <div class="smart-meta">
+          <span>#${i+1} · ${t(e.v.type)}</span>
+          <span class="mono">${esc(e.v.plate||"-")}</span>
+        </div>
+        <div class="smart-code mono">${esc(e.v.code)}</div>
+        <div class="smart-stats">
+          <span>${t("pointsToday")}: <b class="mono" style="color:var(--blue-600)">${e.pts}</b></span>
+          <span>${t("tripsNumber")}: <b class="mono">${e.c}</b></span>
+          <span><b class="mono">${e.tons.toFixed(2)}</b> ${t("tonsUnit")}</span>
+        </div>
+      </div>
+      <button type="button" class="${i===0?"primary":""}" onclick="quickAssign('${esc(e.v.id)}')">+ ${t("assignTrip")}</button>
+    </div>`).join(""):`<div class="empty">${t("noData")}</div>`;
+
+  const drvList=drivers.filter(d=>d.status==="available")
+    .map(d=>{
+      const dt=tt.filter(x=>String(x.driverId)===String(d.id));
+      return{d,pts:dt.reduce((s,x)=>s+normalizePoints(x.points),0),c:dt.length,tons:dt.reduce((s,x)=>s+Number(x.tons||0),0)};
+    })
+    .sort((a,b)=>a.pts-b.pts||a.c-b.c||a.tons-b.tons||a.d.name.localeCompare(b.d.name))
+    .slice(0,3);
+
+  const drvGrid=document.getElementById("driverRecommendationGrid");
+  if(drvGrid){
+    drvGrid.innerHTML=drvList.length?drvList.map((e,i)=>`
+      <div class="smart-card ${i===0?"top":""}">
+        <div>
+          <div class="smart-meta">
+            <span>#${i+1}</span>
+            <span class="mono">${esc(e.d.phone||"-")}</span>
+          </div>
+          <div class="smart-code" style="font-size:18px">${esc(e.d.name)}</div>
+          <div class="smart-stats">
+            <span>${t("pointsToday")}: <b class="mono" style="color:var(--emerald-700)">${e.pts}</b></span>
+            <span>${t("tripsNumber")}: <b class="mono">${e.c}</b></span>
+            <span><b class="mono">${e.tons.toFixed(2)}</b> ${t("tonsUnit")}</span>
+          </div>
+        </div>
+        <button type="button" class="${i===0?"primary":""}" onclick="quickAssignDriver('${esc(e.d.id)}')">+ ${t("assignDriverTrip")}</button>
+      </div>`).join(""):`<div class="empty">${t("noData")}</div>`;
+  }
+
+  const rec=[...tt].reverse().slice(0,10);
+  document.getElementById("recentTripsContainer").innerHTML=rec.length?`<table>
+    <thead><tr><th>${t("time")}</th><th>${t("truck")}</th><th>${t("driver")}</th><th>${t("cargo")}</th><th>${t("item")}</th><th class="num">${t("tons")}</th><th class="num">${t("pointsLabel")}</th><th>${t("shift")}</th><th class="num no-print">${t("actions")}</th></tr></thead>
+    <tbody>${rec.map(tr=>`<tr>
+      <td class="mono" style="color:var(--slate-500)">${esc(tr.time)}</td>
+      <td class="mono"><b>${esc(tr.truck)}</b></td>
+      <td>${esc(tr.driver)}</td>
+      <td>${esc(tr.cargo||"-")}</td>
+      <td>${esc(tr.item||"-")}</td>
+      <td class="num mono"><b>${Number(tr.tons||0).toFixed(2)}</b></td>
+      <td class="num mono" style="color:var(--blue-600)"><b>${normalizePoints(tr.points)}</b></td>
+      <td>${t(tr.shift||"morning")}</td>
+      <td class="num no-print">
+        <button type="button" class="icon-btn" title="${t("edit")}" onclick="openEditTrip('${esc(tr.id)}')">✎</button>
+        <button type="button" class="icon-btn del" title="${t("delete")}" onclick="deleteTrip('${esc(tr.id)}')">✕</button>
+      </td>
+    </tr>`).join("")}</tbody></table>`:`<div class="empty">${t("noData")}</div>`;
+}
+
+function renderTruckTable(){
+  const q=document.getElementById("truckListSearch").value.trim().toLowerCase();
+  const tf=document.getElementById("truckListTypeFilter").value;
+  const sf=document.getElementById("truckListStatusFilter").value;
+  const list=trucks.filter(v=>(tf==="all"||v.type===tf)&&(sf==="all"||v.status===sf)&&(!q||v.code.toLowerCase().includes(q)||(v.plate||"").toLowerCase().includes(q)));
+  document.getElementById("truckCountText").textContent=`(${list.length} / ${trucks.length})`;
+
+  document.getElementById("truckTable").innerHTML=list.length?`<table>
+    <thead><tr><th>${t("code")}</th><th>${t("plate")}</th><th>${t("truckType")}</th><th class="num">${t("tripsNumber")}</th><th>${t("status")}</th><th class="num">${t("actions")}</th></tr></thead>
+    <tbody>${list.map(v=>{
+      const isEd=String(editingTruckId)===String(v.id);
+      const count=trips.filter(x=>x.date===todayDate&&String(x.truckId)===String(v.id)).length;
+      if(isEd){
+        return `<tr>
+          <td><input id="etCode-${esc(v.id)}" type="text" class="mono" value="${esc(v.code)}" style="width:96px" /></td>
+          <td><input id="etPlate-${esc(v.id)}" type="text" class="mono" value="${esc(v.plate||"")}" style="width:110px" /></td>
+          <td><select id="etType-${esc(v.id)}" style="width:auto"><option value="flatbed" ${v.type==="flatbed"?"selected":""}>${t("flatbed")}</option><option value="tipper" ${v.type==="tipper"?"selected":""}>${t("tipper")}</option></select></td>
+          <td class="num mono">${count}</td>
+          <td>—</td>
+          <td class="num">
+            <button type="button" class="primary" style="padding:4px 10px;font-size:12px" onclick="saveEditTruck('${esc(v.id)}')">${t("save")}</button>
+            <button type="button" style="padding:4px 10px;font-size:12px" onclick="cancelEditTruck()">${t("cancel")}</button>
+          </td>
+        </tr>`;
+      }
+      return `<tr>
+        <td class="mono"><b>${esc(v.code)}</b></td>
+        <td class="mono">${esc(v.plate||"-")}</td>
+        <td>${t(v.type)}</td>
+        <td class="num mono">${count}</td>
+        <td><select class="status-sel st-${v.status}" onchange="updateTruckStatus('${esc(v.id)}',this.value)">
+          <option value="available" ${v.status==="available"?"selected":""}>${t("available")}</option>
+          <option value="maintenance" ${v.status==="maintenance"?"selected":""}>${t("maintenance")}</option>
+          <option value="stopped" ${v.status==="stopped"?"selected":""}>${t("stopped")}</option>
+        </select></td>
+        <td class="num">
+          <button type="button" class="icon-btn" title="${t("edit")}" onclick="startEditTruck('${esc(v.id)}')">✎</button>
+          <button type="button" class="icon-btn del" title="${t("delete")}" onclick="deleteTruck('${esc(v.id)}')">✕</button>
+        </td>
+      </tr>`;
+    }).join("")}</tbody></table>`:`<div class="empty">${t("noData")}</div>`;
+}
+
+function renderDriverTable(){
+  const q=document.getElementById("driverListSearch").value.trim().toLowerCase();
+  const list=drivers.filter(d=>!q||d.name.toLowerCase().includes(q)||(d.phone||"").includes(q));
+  document.getElementById("driverCountText").textContent=`(${list.length} / ${drivers.length})`;
+
+  document.getElementById("driverTable").innerHTML=list.length?`<table>
+    <thead><tr><th>${t("driverName")}</th><th>${t("phone")}</th><th class="num">${t("tripsNumber")}</th><th>${t("status")}</th><th class="num">${t("actions")}</th></tr></thead>
+    <tbody>${list.map(d=>{
+      const isEd=String(editingDriverId)===String(d.id);
+      const count=trips.filter(x=>x.date===todayDate&&String(x.driverId)===String(d.id)).length;
+      if(isEd){
+        return `<tr>
+          <td><input id="edName-${esc(d.id)}" type="text" value="${esc(d.name)}" style="min-width:150px" /></td>
+          <td><input id="edPhone-${esc(d.id)}" type="text" class="mono" value="${esc(d.phone||"")}" style="width:140px" /></td>
+          <td class="num mono">${count}</td>
+          <td>—</td>
+          <td class="num">
+            <button type="button" class="primary" style="padding:4px 10px;font-size:12px" onclick="saveEditDriver('${esc(d.id)}')">${t("save")}</button>
+            <button type="button" style="padding:4px 10px;font-size:12px" onclick="cancelEditDriver()">${t("cancel")}</button>
+          </td>
+        </tr>`;
+      }
+      return `<tr>
+        <td><b>${esc(d.name)}</b></td>
+        <td class="mono">${esc(d.phone||"-")}</td>
+        <td class="num mono">${count}</td>
+        <td><select class="status-sel st-${d.status}" onchange="updateDriverStatus('${esc(d.id)}',this.value)">
+          <option value="available" ${d.status==="available"?"selected":""}>${t("available")}</option>
+          <option value="leave" ${d.status==="leave"?"selected":""}>${t("leave")}</option>
+          <option value="stopped" ${d.status==="stopped"?"selected":""}>${t("stopped")}</option>
+        </select></td>
+        <td class="num">
+          <button type="button" class="icon-btn" title="${t("edit")}" onclick="startEditDriver('${esc(d.id)}')">✎</button>
+          <button type="button" class="icon-btn del" title="${t("delete")}" onclick="deleteDriver('${esc(d.id)}')">✕</button>
+        </td>
+      </tr>`;
+    }).join("")}</tbody></table>`:`<div class="empty">${t("noData")}</div>`;
+}
+
+function toggleShowActiveVehicles(){showActiveVehiclesOnly=!showActiveVehiclesOnly;renderReport();}
+function resetCargoAndRenderReport(){document.getElementById("reportCargo").value="all";renderReport();}
+
+function renderReport(){
+  const dInput=document.getElementById("reportDate");
+  if(!dInput.value)dInput.value=todayDate;
+  const selDate=dInput.value;
+  const sh=document.getElementById("reportShift").value;
+  const cargoSel=document.getElementById("reportCargo");
+  const curCargo=cargoSel.value||"all";
+
+  const cargos=[...new Set(trips.filter(x=>x.date===selDate&&x.cargo&&x.cargo.trim()).map(x=>x.cargo.trim()))].sort();
+  cargoSel.innerHTML=`<option value="all">${t("allCargos")}</option>`+cargos.map(c=>`<option value="${esc(c)}">${esc(c)}</option>`).join("");
+  cargoSel.value=cargos.includes(curCargo)?curCargo:"all";
+  const cf=cargoSel.value;
+
+  const list=trips.filter(x=>x.date===selDate&&(sh==="all"||x.shift===sh)&&(cf==="all"||(x.cargo||"").trim()===cf));
+  const tonsSum=list.reduce((s,x)=>s+Number(x.tons||0),0);
+  const mCount=list.filter(x=>x.shift!=="night").length;
+  const nCount=list.filter(x=>x.shift==="night").length;
+
+  document.getElementById("printHeader").innerHTML=`
+    <div style="display:flex;justify-content:space-between;align-items:baseline">
+      <h1 style="margin:0;font-size:18px">${t("brandTitle")} — ${t("dailyReport")}</h1>
+      <span class="mono" style="font-size:13px">${esc(selDate)}</span>
+    </div>
+    <div style="margin-top:4px;font-size:12px;color:#475569">${t("shift")}: ${sh==="all"?t("allShifts"):t(sh)} · ${t("cargo")}: ${cf==="all"?t("allCargos"):esc(cf)} · ${t("managedByLabel")}: <strong style="color:#0f172a">${t("managedByName")}</strong></div>
+  `;
+
+  document.getElementById("repTripsCount").textContent=list.length;
+  document.getElementById("repTonsCount").textContent=tonsSum.toFixed(2);
+  document.getElementById("repMorningCount").textContent=mCount;
+  document.getElementById("repNightCount").textContent=nCount;
+
+  const cargoMap=new Map();
+  list.forEach(tr=>{
+    const c=(tr.cargo||"").trim()||t("unspecifiedCargo");
+    const it=(tr.item||"").trim()||t("unspecifiedItem");
+    const k=c+"__"+it;
+    const cur=cargoMap.get(k)||{cargo:c,item:it,c:0,tons:0};
+    cur.c++;cur.tons+=Number(tr.tons||0);cargoMap.set(k,cur);
+  });
+  const cargoRows=[...cargoMap.values()].sort((a,b)=>b.tons-a.tons||b.c-a.c);
+  document.getElementById("cargoSummaryWrap").innerHTML=cargoRows.length?`<table>
+    <thead><tr><th>${t("cargo")}</th><th>${t("item")}</th><th class="num">${t("tripsNumber")}</th><th class="num">${t("totalTons")}</th></tr></thead>
+    <tbody>${cargoRows.map(r=>`<tr><td><b>${esc(r.cargo)}</b></td><td>${esc(r.item)}</td><td class="num mono">${r.c}</td><td class="num mono" style="color:var(--emerald-700)"><b>${r.tons.toFixed(2)}</b></td></tr>`).join("")}</tbody></table>`:`<div class="empty">${t("noData")}</div>`;
+
+  document.getElementById("toggleActiveVehiclesBtn").textContent=showActiveVehiclesOnly?t("showAllVehicles"):t("showActiveOnly");
+  const byVeh=new Map();
+  list.forEach(tr=>{
+    const cur=byVeh.get(String(tr.truckId))||{pts:0,c:0,tons:0};
+    cur.pts+=normalizePoints(tr.points);cur.c++;cur.tons+=Number(tr.tons||0);byVeh.set(String(tr.truckId),cur);
+  });
+  const vRows=trucks.map(v=>({v,...(byVeh.get(String(v.id))||{pts:0,c:0,tons:0})}))
+    .filter(r=>!showActiveVehiclesOnly||r.c>0)
+    .sort((a,b)=>b.pts-a.pts||b.c-a.c||b.tons-a.tons);
+  document.getElementById("vehicleSummaryWrap").innerHTML=vRows.length?`<table>
+    <thead><tr><th>${t("truck")}</th><th>${t("truckType")}</th><th class="num">${t("pointsLabel")}</th><th class="num">${t("tripsNumber")}</th><th class="num">${t("totalTons")}</th></tr></thead>
+    <tbody>${vRows.map(r=>`<tr><td class="mono"><b>${esc(r.v.code)}</b>${r.v.plate?` <span style="color:var(--slate-400);font-weight:400">${esc(r.v.plate)}</span>`:""}</td><td>${t(r.v.type)}</td><td class="num mono" style="color:var(--blue-600)"><b>${r.pts}</b></td><td class="num mono"><b>${r.c}</b></td><td class="num mono">${r.tons.toFixed(2)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">${t("noData")}</div>`;
+
+  const byDrv=new Map();
+  list.forEach(tr=>{
+    const drvObj=drivers.find(d=>String(d.id)===String(tr.driverId));
+    const name=drvObj?drvObj.name:tr.driver;
+    const cur=byDrv.get(String(tr.driverId))||{name,pts:0,c:0,tons:0};
+    cur.pts+=normalizePoints(tr.points);cur.c++;cur.tons+=Number(tr.tons||0);byDrv.set(String(tr.driverId),cur);
+  });
+  const dRows=[...byDrv.values()].sort((a,b)=>b.pts-a.pts||b.c-a.c||b.tons-a.tons);
+  document.getElementById("driverSummaryWrap").innerHTML=dRows.length?`<table>
+    <thead><tr><th>${t("driver")}</th><th class="num">${t("pointsLabel")}</th><th class="num">${t("tripsNumber")}</th><th class="num">${t("totalTons")}</th></tr></thead>
+    <tbody>${dRows.map(r=>`<tr><td><b>${esc(r.name)}</b></td><td class="num mono" style="color:var(--emerald-700)"><b>${r.pts}</b></td><td class="num mono"><b>${r.c}</b></td><td class="num mono">${r.tons.toFixed(2)}</td></tr>`).join("")}</tbody></table>`:`<div class="empty">${t("noData")}</div>`;
+
+  document.getElementById("tripLogBadge").textContent=`${list.length} ${t("tripsUnit")}`;
+  document.getElementById("reportTripLogWrap").innerHTML=list.length?`<table>
+    <thead><tr><th>${t("time")}</th><th>${t("truck")}</th><th>${t("driver")}</th><th>${t("cargo")}</th><th>${t("item")}</th><th>${t("berth")}</th><th>${t("destination")}</th><th class="num">${t("tons")}</th><th class="num">${t("pointsLabel")}</th><th>${t("shift")}</th><th class="num no-print">${t("actions")}</th></tr></thead>
+    <tbody>${[...list].reverse().map(tr=>`<tr>
+      <td class="mono" style="color:var(--slate-500)">${esc(tr.time)}</td>
+      <td class="mono"><b>${esc(tr.truck)}</b></td>
+      <td>${esc(tr.driver)}</td>
+      <td>${esc(tr.cargo||"-")}</td>
+      <td>${esc(tr.item||"-")}</td>
+      <td>${esc(tr.berth||"-")}</td>
+      <td>${esc(tr.destination||"-")}</td>
+      <td class="num mono"><b>${Number(tr.tons||0).toFixed(2)}</b></td>
+      <td class="num mono" style="color:var(--blue-600)"><b>${normalizePoints(tr.points)}</b></td>
+      <td>${t(tr.shift||"morning")}</td>
+      <td class="num no-print">
+        <button type="button" class="icon-btn" title="${t("edit")}" onclick="openEditTrip('${esc(tr.id)}')">✎</button>
+        <button type="button" class="icon-btn del" title="${t("delete")}" onclick="deleteTrip('${esc(tr.id)}')">✕</button>
+      </td>
+    </tr>`).join("")}</tbody></table>`:`<div class="empty">${t("noData")}</div>`;
+}
+
+function clearDateTrips(){
+  const d=document.getElementById("reportDate").value||todayDate;
+  if(!trips.some(x=>x.date===d))return;
+  openConfirm(t("deleteDayTrips"),`${t("confirmClearDay")} ${d}?`,()=>{
+    if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady()){
+      const ids=trips.filter(x=>x.date===d).map(x=>x.id);
+      window.__CLOUD_SYNC__.clearTrips(ids);
+    }else{
+      trips=trips.filter(x=>x.date!==d);saveAll();
+    }
+    toast(t("msgDeleted"),"info");renderAll();
+  });
+}
+
+function exportCSV(dayOnly){
+  const selDate=document.getElementById("reportDate").value||todayDate;
+  const src=dayOnly?trips.filter(x=>x.date===selDate):trips;
+  if(!src.length)return;
+  const rows=[["Date","Time","Vehicle","Driver","Cargo","Item","Berth","Destination","Tons","Points","Shift"],...src.map(tr=>[tr.date,tr.time,tr.truck,tr.driver,tr.cargo,tr.item,tr.berth,tr.destination,Number(tr.tons||0).toFixed(2),String(normalizePoints(tr.points)),t(tr.shift||"morning")])];
+  const csv=rows.map(r=>r.map(v=>`"${String(v??"").replace(/"/g,'""')}"`).join(",")).join("\n");
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob(["\ufeff"+csv],{type:"text/csv;charset=utf-8;"}));
+  a.download=dayOnly?`trips-${selDate}.csv`:"trips-all.csv";
+  a.click();
+}
+
+function exportBackup(){
+  const a=document.createElement("a");
+  a.href=URL.createObjectURL(new Blob([JSON.stringify({exportedAt:new Date().toISOString(),vehicles:trucks,drivers,trips},null,2)],{type:"application/json"}));
+  a.download=`fleet-backup-${todayDate}.json`;
+  a.click();
+}
+
+function importBackup(e){
+  const f=e.target.files[0];if(!f)return;
+  const r=new FileReader();
+  r.onload=()=>{
+    try{
+      const p=JSON.parse(r.result);
+      if(Array.isArray(p.vehicles)&&Array.isArray(p.drivers)&&Array.isArray(p.trips)){
+        trucks=p.vehicles;drivers=p.drivers;trips=p.trips;
+        saveAll();localStorage.setItem("fleet_seeded_v1","true");
+        toast(t("msgRestored"),"ok");renderAll();
+      }else toast(t("errReq"),"err");
+    }catch{toast(t("errReq"),"err");}
+    e.target.value="";
+  };
+  r.readAsText(f);
+}
+
+function renderAll(){
+  todayDate=getLocalDate();
+  document.getElementById("todayDisplay").textContent=new Date().toLocaleDateString(lang==="ar"?"ar-EG":"en-US",{weekday:"short",year:"numeric",month:"short",day:"numeric"});
+  const td=document.getElementById("tripDate");if(!td.value)td.value=todayDate;
+  renderDashboard();
+  renderTruckSelect();
+  renderDriverSelect();
+  renderTruckTable();
+  renderDriverTable();
+  renderReport();
+  updateCloudUi();
+}
+
+function updateCloudUi(){
+  const sBtn=document.getElementById("cloudSyncBtn");
+  const sTxt=document.getElementById("cloudSyncText");
+  const sDot=document.getElementById("cloudSyncDot");
+  const hBtn=document.getElementById("headerCloudBtn");
+  const hTxt=document.getElementById("headerCloudText");
+  const hasCfg=Boolean(snap&&snap.firebaseConfig&&snap.firebaseConfig.apiKey);
+  if(!hasCfg){
+    if(sBtn)sBtn.style.display="none";
+    if(hBtn)hBtn.style.display="none";
+    return;
+  }
+  if(sBtn)sBtn.style.display="flex";
+  if(hBtn)hBtn.style.display="inline-flex";
+  const ready=Boolean(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.isReady());
+  const isHttp=location.protocol==="http:"||location.protocol==="https:";
+  const label=ready?t("cloudConnected"):isHttp?t("cloudConnectBtn"):t("cloudOffline");
+  if(sTxt)sTxt.textContent=label;
+  if(sDot)sDot.style.color=ready?"#34d399":isHttp?"#fbbf24":"#94a3b8";
+  if(hTxt)hTxt.textContent=label;
+}
+
+function handleCloudSyncClick(){
+  const isHttp=location.protocol==="http:"||location.protocol==="https:";
+  if(!isHttp){
+    toast(t("cloudSignInNeedHost"),"info");
+    return;
+  }
+  if(window.__CLOUD_SYNC__&&window.__CLOUD_SYNC__.toggle){
+    window.__CLOUD_SYNC__.toggle();
+  }
+}
+
+window.__APPLY_CLOUD_STATE__=function(nextTrucks,nextDrivers,nextTrips){
+  if(Array.isArray(nextTrucks))trucks=nextTrucks;
+  if(Array.isArray(nextDrivers))drivers=nextDrivers;
+  if(Array.isArray(nextTrips))trips=nextTrips;
+  saveAll();
+  renderAll();
+};
+
+applyLanguage();
+renderAll();
+</script>
+<script type="module">
+(async()=>{
+  const s=window.__INITIAL_SNAPSHOT__;
+  const isHttp=location.protocol==="http:"||location.protocol==="https:";
+  if(!s||!s.firebaseConfig||!isHttp)return;
+  try{
+    const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signOut,onAuthStateChanged},{getFirestore,collection,doc,query,where,onSnapshot,setDoc,updateDoc,deleteDoc,writeBatch,serverTimestamp}]=await Promise.all([
+      import("https://www.gstatic.com/firebasejs/11.6.0/firebase-app.js"),
+      import("https://www.gstatic.com/firebasejs/11.6.0/firebase-auth.js"),
+      import("https://www.gstatic.com/firebasejs/11.6.0/firebase-firestore.js")
+    ]);
+    const app=initializeApp(s.firebaseConfig);
+    const db=getFirestore(app,s.firebaseConfig.firestoreDatabaseId);
+    const auth=getAuth(app);
+    const provider=new GoogleAuthProvider();
+    let curUser=null;
+    let curWs=null;
+    let unsubs=[];
+    let vList=[],dList=[],tList=[];
+
+    const clearSubs=()=>{unsubs.forEach(fn=>fn());unsubs=[];};
+    const pushState=()=>window.__APPLY_CLOUD_STATE__(vList,dList,tList);
+
+    const safeId=(id)=>(id&&/^[a-zA-Z0-9_-]+$/.test(id)&&id.length<=128)?id:genId();
+    const clamp=(v,m)=>String(v??"").trim().slice(0,m);
+
+    onAuthStateChanged(auth,(user)=>{
+      curUser=user;
+      clearSubs();
+      curWs=null;
+      if(!user){updateCloudUi();return;}
+      const targetWs=s.workspaceId||("ws-"+user.uid);
+      unsubs.push(onSnapshot(doc(db,"workspaces",targetWs),(wsSnap)=>{
+        if(!wsSnap.exists()){toast(t("cloudAccessDenied"),"err");return;}
+        const wd=wsSnap.data();
+        curWs={id:wsSnap.id,ownerId:String(wd.ownerId||""),authorizedUids:Array.isArray(wd.authorizedUids)?wd.authorizedUids.map(String):[]};
+        updateCloudUi();
+      },()=>{toast(t("cloudAccessDenied"),"err");}));
+
+      unsubs.push(onSnapshot(query(collection(db,"workspaces",targetWs,"vehicles"),where("authorizedUids","array-contains",user.uid)),(snap)=>{
+        vList=snap.docs.map(d=>{const x=d.data();return{id:d.id,code:String(x.code||""),plate:String(x.plate||""),type:x.type==="flatbed"?"flatbed":"tipper",status:x.status==="maintenance"||x.status==="stopped"?x.status:"available"};}).sort((a,b)=>a.code.localeCompare(b.code));
+        pushState();
+      },()=>{}));
+
+      unsubs.push(onSnapshot(query(collection(db,"workspaces",targetWs,"drivers"),where("authorizedUids","array-contains",user.uid)),(snap)=>{
+        dList=snap.docs.map(d=>{const x=d.data();return{id:d.id,name:String(x.name||""),phone:String(x.phone||""),status:x.status==="leave"||x.status==="stopped"?x.status:"available"};}).sort((a,b)=>a.name.localeCompare(b.name));
+        pushState();
+      },()=>{}));
+
+      unsubs.push(onSnapshot(query(collection(db,"workspaces",targetWs,"trips"),where("authorizedUids","array-contains",user.uid)),(snap)=>{
+        tList=snap.docs.map(d=>{const x=d.data();const ms=(x.createdAt&&typeof x.createdAt.toMillis==="function")?x.createdAt.toMillis():0;return{ms,trip:{id:d.id,date:String(x.date||""),time:String(x.time||""),truckId:String(x.truckId||""),truck:String(x.truck||""),driverId:String(x.driverId||""),driver:String(x.driver||""),cargo:String(x.cargo||""),item:String(x.item||""),berth:String(x.berth||""),destination:String(x.destination||""),tons:Number(x.tons)||0,shift:x.shift==="night"?"night":"morning",points:normalizePoints(x.points)}};}).sort((a,b)=>a.trip.date.localeCompare(b.trip.date)||(a.ms-b.ms)||a.trip.time.localeCompare(b.trip.time)).map(e=>e.trip);
+        pushState();
+      },()=>{}));
+    });
+
+    window.__CLOUD_SYNC__={
+      isReady:()=>Boolean(curUser&&curWs),
+      toggle:async()=>{
+        if(curUser){await signOut(auth);updateCloudUi();return;}
+        try{await signInWithPopup(auth,provider);}catch{toast(t("cloudAccessDenied"),"err");}
+      },
+      createVehicle:(v)=>{if(!curWs)return;setDoc(doc(db,"workspaces",curWs.id,"vehicles",safeId(v.id)),{workspaceId:curWs.id,ownerId:curWs.ownerId,authorizedUids:curWs.authorizedUids,code:clamp(v.code,30),plate:clamp(v.plate,30),type:v.type,status:v.status,updatedAt:serverTimestamp()});},
+      updateVehicle:(id,p)=>{if(!curWs)return;const pl={updatedAt:serverTimestamp()};if(p.code!==undefined)pl.code=clamp(p.code,30);if(p.plate!==undefined)pl.plate=clamp(p.plate,30);if(p.type!==undefined)pl.type=p.type;if(p.status!==undefined)pl.status=p.status;updateDoc(doc(db,"workspaces",curWs.id,"vehicles",id),pl);},
+      deleteVehicle:(id)=>{if(!curWs)return;deleteDoc(doc(db,"workspaces",curWs.id,"vehicles",id));},
+      restoreVehicles:(arr)=>{if(!curWs||!arr.length)return;const b=writeBatch(db);arr.forEach(v=>b.set(doc(db,"workspaces",curWs.id,"vehicles",safeId(v.id)),{workspaceId:curWs.id,ownerId:curWs.ownerId,authorizedUids:curWs.authorizedUids,code:clamp(v.code,30),plate:clamp(v.plate,30),type:v.type,status:v.status,updatedAt:serverTimestamp()}));b.commit();},
+      createDriver:(d)=>{if(!curWs)return;setDoc(doc(db,"workspaces",curWs.id,"drivers",safeId(d.id)),{workspaceId:curWs.id,ownerId:curWs.ownerId,authorizedUids:curWs.authorizedUids,name:clamp(d.name,80),phone:clamp(d.phone,30),status:d.status,updatedAt:serverTimestamp()});},
+      updateDriver:(id,p)=>{if(!curWs)return;const pl={updatedAt:serverTimestamp()};if(p.name!==undefined)pl.name=clamp(p.name,80);if(p.phone!==undefined)pl.phone=clamp(p.phone,30);if(p.status!==undefined)pl.status=p.status;updateDoc(doc(db,"workspaces",curWs.id,"drivers",id),pl);},
+      deleteDriver:(id)=>{if(!curWs)return;deleteDoc(doc(db,"workspaces",curWs.id,"drivers",id));},
+      createTrip:(tr)=>{if(!curWs||!curUser)return;setDoc(doc(db,"workspaces",curWs.id,"trips",safeId(tr.id)),{workspaceId:curWs.id,ownerId:curWs.ownerId,authorizedUids:curWs.authorizedUids,date:tr.date,time:clamp(tr.time,30),truckId:safeId(tr.truckId),truck:clamp(tr.truck,30),driverId:safeId(tr.driverId),driver:clamp(tr.driver,80),cargo:clamp(tr.cargo,100),item:clamp(tr.item,100),berth:clamp(tr.berth,60),destination:clamp(tr.destination,100),tons:Number(tr.tons)||0,shift:tr.shift,points:normalizePoints(tr.points),createdBy:curUser.uid,createdAt:serverTimestamp(),updatedAt:serverTimestamp()});},
+      updateTrip:(id,p)=>{if(!curWs)return;const pl={updatedAt:serverTimestamp()};if(p.date!==undefined)pl.date=p.date;if(p.time!==undefined)pl.time=clamp(p.time,30);if(p.truckId!==undefined)pl.truckId=safeId(p.truckId);if(p.truck!==undefined)pl.truck=clamp(p.truck,30);if(p.driverId!==undefined)pl.driverId=safeId(p.driverId);if(p.driver!==undefined)pl.driver=clamp(p.driver,80);if(p.cargo!==undefined)pl.cargo=clamp(p.cargo,100);if(p.item!==undefined)pl.item=clamp(p.item,100);if(p.berth!==undefined)pl.berth=clamp(p.berth,60);if(p.destination!==undefined)pl.destination=clamp(p.destination,100);if(p.tons!==undefined)pl.tons=Number(p.tons)||0;if(p.shift!==undefined)pl.shift=p.shift;if(p.points!==undefined)pl.points=normalizePoints(p.points);updateDoc(doc(db,"workspaces",curWs.id,"trips",id),pl);},
+      deleteTrip:(id)=>{if(!curWs)return;deleteDoc(doc(db,"workspaces",curWs.id,"trips",id));},
+      clearTrips:(ids)=>{if(!curWs||!ids.length)return;const b=writeBatch(db);ids.forEach(id=>b.delete(doc(db,"workspaces",curWs.id,"trips",id)));b.commit();}
+    };
+    updateCloudUi();
+  }catch{}
+})();
+</script>
+</body>
+</html>

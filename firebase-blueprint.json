@@ -1,0 +1,1049 @@
+{
+  "entities": {
+    "Workspace": {
+      "title": "Workspace",
+      "description": "Fleet operations workspace owning vehicles, drivers, and trips.",
+      "type": "object",
+      "properties": {
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80,
+          "description": "Display name of the transport operations workspace."
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the workspace owner."
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of up to 10 Firebase Auth UIDs authorized to read/write this workspace."
+        },
+        "invitesPaused": {
+          "type": "boolean",
+          "description": "When true, new supervisor join requests are blocked by security rules."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the workspace was last updated."
+        }
+      },
+      "required": ["name", "ownerId", "authorizedUids", "createdAt", "updatedAt"]
+    },
+    "Vehicle": {
+      "title": "Vehicle",
+      "description": "A truck/vehicle in the transport fleet.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of up to 10 authorized UIDs."
+        },
+        "code": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "plate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "trailerPlate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30,
+          "description": "Optional trailer plate attached to this vehicle."
+        },
+        "type": {
+          "type": "string",
+          "enum": ["flatbed", "tipper"]
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "maintenance", "stopped"]
+        },
+        "licenseExpiryDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+          "description": "Optional truck/tractor license expiry/renewal date in YYYY-MM-DD format."
+        },
+        "trailerLicenseExpiryDate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 10,
+          "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$",
+          "description": "Optional trailer license expiry/renewal date in YYYY-MM-DD format."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "ownerId", "authorizedUids", "code", "plate", "type", "status", "updatedAt"]
+    },
+    "Driver": {
+      "title": "Driver",
+      "description": "A registered fleet driver.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of up to 10 authorized UIDs."
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "phone": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "status": {
+          "type": "string",
+          "enum": ["available", "leave", "stopped"]
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "ownerId", "authorizedUids", "name", "phone", "status", "updatedAt"]
+    },
+    "Trip": {
+      "title": "Trip",
+      "description": "A recorded cargo transport trip.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of up to 10 authorized UIDs."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "time": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "truckId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "truck": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 30
+        },
+        "driverId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "driver": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "cargo": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "item": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "berth": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "tons": {
+          "type": "number"
+        },
+        "shift": {
+          "type": "string",
+          "enum": ["morning", "night"]
+        },
+        "points": {
+          "type": "number",
+          "description": "Fair dispatch route classification points (1 = short/normal, 1.5 = medium, 2 = long)."
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "authorizedUids",
+        "date",
+        "time",
+        "truckId",
+        "truck",
+        "driverId",
+        "driver",
+        "cargo",
+        "item",
+        "berth",
+        "destination",
+        "tons",
+        "shift",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "JoinRequest": {
+      "title": "JoinRequest",
+      "description": "Supervisor request to join an existing fleet workspace.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "status": {
+          "type": "string",
+          "enum": ["pending", "rejected"],
+          "description": "Current status of the join request."
+        },
+        "requestedAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "rejectedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "ownerId", "uid", "email", "displayName", "requestedAt"]
+    },
+    "InternalStorageRecord": {
+      "title": "InternalStorageRecord",
+      "description": "Internal storage shuttle record tracking truck, driver, trip count, vessel, and cargo type.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of up to 10 authorized UIDs."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "truckNumber": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "driverName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "tripsCount": {
+          "type": "number"
+        },
+        "vesselName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "cargoType": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "authorizedUids",
+        "date",
+        "truckNumber",
+        "driverName",
+        "tripsCount",
+        "vesselName",
+        "cargoType",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "WeeklyTripRecord": {
+      "title": "WeeklyTripRecord",
+      "description": "Weekly vehicle trip entry capturing driver name, vehicle code, and distribution destination.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of up to 10 authorized UIDs."
+        },
+        "date": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "truckCode": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "driverName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "distribution": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "authorizedUids",
+        "date",
+        "truckCode",
+        "driverName",
+        "distribution",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "BlockedUser": {
+      "title": "BlockedUser",
+      "description": "User blocked by workspace owner from submitting repeat join requests.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "blockedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "ownerId", "uid", "email", "displayName", "blockedAt"]
+    },
+    "WorkspaceMember": {
+      "title": "WorkspaceMember",
+      "description": "Authorized team member profile storing display name and email for owner visibility.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "uid": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "email": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 120
+        },
+        "displayName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "ownerId", "uid", "email", "displayName", "updatedAt"]
+    },
+    "VisitorPass": {
+      "title": "VisitorPass",
+      "description": "Owner-managed temporary visitor pass metadata (no plaintext password stored).",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_.\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "vaultToken": {
+          "type": "string",
+          "minLength": 64,
+          "maxLength": 64,
+          "pattern": "^[a-f0-9]{64}$"
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["workspaceId", "ownerId", "username", "label", "vaultToken", "revoked", "expiresAt", "createdAt"]
+    },
+    "VisitorVault": {
+      "title": "VisitorVault",
+      "description": "Read-only sanitized fleet snapshot keyed by SHA-256 credential token.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "workspaceName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 80
+        },
+        "username": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40,
+          "pattern": "^[a-zA-Z0-9_.\\-]+$"
+        },
+        "label": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "revoked": {
+          "type": "boolean"
+        },
+        "expiresAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "vehicles": {
+          "type": "array",
+          "description": "Bounded read-only snapshot of up to 200 fleet vehicles."
+        },
+        "drivers": {
+          "type": "array",
+          "description": "Bounded read-only PII-free snapshot of up to 200 drivers."
+        },
+        "trips": {
+          "type": "array",
+          "description": "Bounded read-only snapshot of up to 400 trips."
+        },
+        "internalStorage": {
+          "type": "array",
+          "description": "Bounded read-only snapshot of up to 400 internal storage records."
+        },
+        "weeklyTrips": {
+          "type": "array",
+          "description": "Optional bounded read-only snapshot of up to 400 weekly trip records."
+        },
+        "catalogItems": {
+          "type": "array",
+          "description": "Optional bounded read-only snapshot of up to 300 unified directory catalog entries."
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "workspaceName",
+        "username",
+        "label",
+        "revoked",
+        "expiresAt",
+        "createdAt",
+        "vehicles",
+        "drivers",
+        "trips",
+        "internalStorage"
+      ]
+    },
+    "CatalogItem": {
+      "title": "CatalogItem",
+      "description": "Standardized directory entry for destinations/factories, vessels, cargo items, or berths.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of up to 10 authorized UIDs."
+        },
+        "category": {
+          "type": "string",
+          "enum": ["destination", "vessel", "item", "berth"]
+        },
+        "name": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 120
+        },
+        "defaultPoints": {
+          "type": "number",
+          "description": "Optional default fair-dispatch points tier (1, 1.5, or 2) for destination entries."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "authorizedUids",
+        "category",
+        "name",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "DriverAuthorization": {
+      "title": "DriverAuthorization",
+      "description": "Official driver & vehicle port authorization record (Manasek or Bustan).",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of up to 10 authorized UIDs."
+        },
+        "company": {
+          "type": "string",
+          "enum": ["manasek", "bustan"]
+        },
+        "driverName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "vehiclePlate": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 40
+        },
+        "trailerPlate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "startDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "endDate": {
+          "type": "string",
+          "minLength": 10,
+          "maxLength": 10,
+          "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$"
+        },
+        "nationalId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 25
+        },
+        "truckCode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "showStamp": {
+          "type": "boolean"
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "authorizedUids",
+        "company",
+        "driverName",
+        "vehiclePlate",
+        "trailerPlate",
+        "startDate",
+        "endDate",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "SavedDriverLicense": {
+      "title": "SavedDriverLicense",
+      "description": "Saved driver & vehicle license archive record with compact perceptual/SHA-256 photo fingerprints for instant offline/re-upload recognition.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of up to 10 authorized UIDs."
+        },
+        "company": {
+          "type": "string",
+          "enum": ["manasek", "bustan"]
+        },
+        "driverName": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 100
+        },
+        "nationalId": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 25
+        },
+        "vehiclePlate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "trailerPlate": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 40
+        },
+        "truckCode": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 30
+        },
+        "photoFingerprints": {
+          "type": "array",
+          "description": "Bounded list of up to 8 short image fingerprint strings (SHA-256 / dHash) for zero-OCR re-upload matching."
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "createdBy": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "authorizedUids",
+        "company",
+        "driverName",
+        "nationalId",
+        "vehiclePlate",
+        "trailerPlate",
+        "photoFingerprints",
+        "createdBy",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "MaintenanceConfig": {
+      "title": "MaintenanceConfig",
+      "description": "Global site-wide maintenance mode status controlled solely by the fleet owner (no PII).",
+      "type": "object",
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "description": "True when the application is closed for maintenance for non-owner users and visitors."
+        },
+        "message": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 240,
+          "description": "Optional status note displayed on the maintenance screen."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["enabled", "message", "updatedAt"]
+    },
+    "BrandingConfig": {
+      "title": "BrandingConfig",
+      "description": "Global site-wide company name, subtitle, manager label, and raster logo data URI controlled solely by the fleet owner (no PII).",
+      "type": "object",
+      "properties": {
+        "companyName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "companySubtitle": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "managedByName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "logoDataUrl": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80000,
+          "pattern": "^(|data:image\\/(png|jpeg|webp);base64,[A-Za-z0-9+\\/=]+)$"
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": ["companyName", "companySubtitle", "managedByName", "logoDataUrl", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/workspaces/{workspaceId}": {
+      "schema": { "$ref": "#/entities/Workspace" },
+      "description": "Fleet operations workspace document."
+    },
+    "/workspaces/{workspaceId}/vehicles/{vehicleId}": {
+      "schema": { "$ref": "#/entities/Vehicle" },
+      "description": "Vehicles belonging to a workspace."
+    },
+    "/workspaces/{workspaceId}/drivers/{driverId}": {
+      "schema": { "$ref": "#/entities/Driver" },
+      "description": "Drivers belonging to a workspace."
+    },
+    "/workspaces/{workspaceId}/trips/{tripId}": {
+      "schema": { "$ref": "#/entities/Trip" },
+      "description": "Transport trips recorded in a workspace."
+    },
+    "/workspaces/{workspaceId}/internalStorage/{recordId}": {
+      "schema": { "$ref": "#/entities/InternalStorageRecord" },
+      "description": "Internal storage shuttle records belonging to a workspace."
+    },
+    "/workspaces/{workspaceId}/weeklyTrips/{recordId}": {
+      "schema": { "$ref": "#/entities/WeeklyTripRecord" },
+      "description": "Weekly vehicle report driver trip entries belonging to a workspace."
+    },
+    "/workspaces/{workspaceId}/catalogItems/{itemId}": {
+      "schema": { "$ref": "#/entities/CatalogItem" },
+      "description": "Unified directory catalog entries (destinations, vessels, cargo items, berths)."
+    },
+    "/workspaces/{workspaceId}/authorizations/{authorizationId}": {
+      "schema": { "$ref": "#/entities/DriverAuthorization" },
+      "description": "Driver port entry authorizations issued for Manasek or Bustan."
+    },
+    "/workspaces/{workspaceId}/savedLicenses/{licenseId}": {
+      "schema": { "$ref": "#/entities/SavedDriverLicense" },
+      "description": "Saved driver license archive records with image hash fingerprints."
+    },
+    "/workspaces/{workspaceId}/joinRequests/{requesterUid}": {
+      "schema": { "$ref": "#/entities/JoinRequest" },
+      "description": "Supervisor join requests for a workspace."
+    },
+    "/workspaces/{workspaceId}/blockedUsers/{blockedUid}": {
+      "schema": { "$ref": "#/entities/BlockedUser" },
+      "description": "Users blocked from sending repeat join requests to this workspace."
+    },
+    "/workspaces/{workspaceId}/members/{memberUid}": {
+      "schema": { "$ref": "#/entities/WorkspaceMember" },
+      "description": "Display profiles (name & email) of authorized workspace members."
+    },
+    "/workspaces/{workspaceId}/visitorPasses/{passId}": {
+      "schema": { "$ref": "#/entities/VisitorPass" },
+      "description": "Owner-managed temporary visitor pass index."
+    },
+    "/visitorVault/{vaultToken}": {
+      "schema": { "$ref": "#/entities/VisitorVault" },
+      "description": "Cryptographically addressed read-only fleet showcase snapshot for visitors."
+    },
+    "/siteSettings/{settingId}": {
+      "schema": { "$ref": "#/entities/MaintenanceConfig" },
+      "description": "Global maintenance configuration document readable without PII and writable only by admin."
+    }
+  }
+}

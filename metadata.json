@@ -1,0 +1,6 @@
+{
+  "name": "نظام إدارة الحركة والنقل",
+  "description": "نظام متكامل لإدارة أسطول السيارات والسائقين وتسجيل النقلات والتوزيع الذكي والتقارير اليومية.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

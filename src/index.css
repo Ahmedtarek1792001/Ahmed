@@ -1,0 +1,252 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+@layer base {
+  :root {
+    font-family: "Cairo", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+    color-scheme: light;
+  }
+
+  :root.dark {
+    color-scheme: dark;
+  }
+
+  body {
+    font-family: "Cairo", "Plus Jakarta Sans", system-ui, -apple-system, sans-serif;
+  }
+
+  .font-mono {
+    font-family: "IBM Plex Mono", ui-monospace, SFMono-Regular, monospace;
+  }
+
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]) {
+    cursor: pointer;
+  }
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+@keyframes route-flow-forward {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -360;
+  }
+}
+
+@keyframes route-flow-reverse {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: 360;
+  }
+}
+
+.logistics-route-flow {
+  animation: route-flow-forward 18s linear infinite;
+}
+
+.logistics-route-flow-slow {
+  animation: route-flow-reverse 24s linear infinite;
+}
+
+.logistics-route-flow-accent {
+  animation: route-flow-forward 14s linear infinite;
+}
+
+@keyframes fleet-drive-ltr {
+  0% {
+    transform: translate3d(-440px, 0, 0);
+  }
+  100% {
+    transform: translate3d(calc(100vw + 440px), 0, 0);
+  }
+}
+
+@keyframes fleet-drive-rtl {
+  0% {
+    transform: translate3d(calc(100vw + 440px), 0, 0);
+  }
+  100% {
+    transform: translate3d(-440px, 0, 0);
+  }
+}
+
+@keyframes fleet-wheel-spin-cw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes fleet-wheel-spin-ccw {
+  from {
+    transform: rotate(0deg);
+  }
+  to {
+    transform: rotate(-360deg);
+  }
+}
+
+.fleet-drive-ltr {
+  animation: fleet-drive-ltr 20s linear infinite;
+}
+
+.fleet-drive-rtl {
+  animation: fleet-drive-rtl 22s linear infinite;
+}
+
+.fleet-wheel-cw {
+  animation: fleet-wheel-spin-cw 0.9s linear infinite;
+}
+
+.fleet-wheel-ccw {
+  animation: fleet-wheel-spin-ccw 0.9s linear infinite;
+}
+
+@keyframes fleet-kenburns-a {
+  0% {
+    transform: scale(1.02) translate3d(-1.2%, 0.4%, 0);
+  }
+  50% {
+    transform: scale(1.1) translate3d(1.2%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1.02) translate3d(-1.2%, 0.4%, 0);
+  }
+}
+
+@keyframes fleet-kenburns-b {
+  0% {
+    transform: scale(1.08) translate3d(1.2%, -0.6%, 0);
+  }
+  50% {
+    transform: scale(1.02) translate3d(-1.4%, 0.6%, 0);
+  }
+  100% {
+    transform: scale(1.08) translate3d(1.2%, -0.6%, 0);
+  }
+}
+
+@keyframes fleet-kenburns-c {
+  0% {
+    transform: scale(1.03) translate3d(0%, 0.8%, 0);
+  }
+  50% {
+    transform: scale(1.1) translate3d(-1.2%, -0.8%, 0);
+  }
+  100% {
+    transform: scale(1.03) translate3d(0%, 0.8%, 0);
+  }
+}
+
+.fleet-kenburns-a {
+  animation: fleet-kenburns-a 18s ease-in-out infinite;
+}
+
+.fleet-kenburns-b {
+  animation: fleet-kenburns-b 18s ease-in-out infinite;
+}
+
+.fleet-kenburns-c {
+  animation: fleet-kenburns-c 18s ease-in-out infinite;
+}
+
+@keyframes fleet-ambient-drift {
+  0% {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+    opacity: 0.45;
+  }
+  50% {
+    transform: translate3d(3%, 2%, 0) scale(1.06);
+    opacity: 0.72;
+  }
+  100% {
+    transform: translate3d(-3%, -2%, 0) scale(1);
+    opacity: 0.45;
+  }
+}
+
+.fleet-ambient-drift {
+  animation: fleet-ambient-drift 16s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .logistics-route-flow,
+  .logistics-route-flow-slow,
+  .logistics-route-flow-accent,
+  .fleet-drive-ltr,
+  .fleet-drive-rtl,
+  .fleet-wheel-cw,
+  .fleet-wheel-ccw,
+  .fleet-kenburns-a,
+  .fleet-kenburns-b,
+  .fleet-kenburns-c,
+  .fleet-ambient-drift {
+    animation: none;
+  }
+}
+
+@page {
+  size: A4 portrait;
+  margin: 8mm;
+}
+
+@media print {
+  html.dark,
+  html.dark body,
+  body {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    color-scheme: light !important;
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  aside,
+  header,
+  footer,
+  .no-print {
+    display: none !important;
+  }
+
+  main {
+    max-width: 100% !important;
+    padding: 0 !important;
+    margin: 0 !important;
+  }
+
+  section {
+    background: #ffffff !important;
+    color: #0f172a !important;
+    box-shadow: none !important;
+    break-inside: avoid;
+    border-color: #cbd5e1 !important;
+  }
+
+  .print-only {
+    display: block !important;
+  }
+
+  .max-h-96 {
+    max-height: none !important;
+    overflow: visible !important;
+  }
+
+  .authorization-print-sheet {
+    max-width: 100% !important;
+    width: 100% !important;
+    min-height: auto !important;
+    padding: 22mm 14mm 16mm 14mm !important;
+    margin: 0 auto !important;
+    background: #ffffff !important;
+    color: #000000 !important;
+  }
+}
