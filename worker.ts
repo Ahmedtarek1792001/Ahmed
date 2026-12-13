@@ -27,11 +27,13 @@ function jsonResponse(
   extraHeaders?: Record<string, string>
 ): Response {
   const headers = new Headers(BASE_API_HEADERS);
+
   if (extraHeaders) {
     for (const [key, value] of Object.entries(extraHeaders)) {
       headers.set(key, value);
     }
   }
+
   return new Response(JSON.stringify(body), { status, headers });
 }
 
@@ -44,12 +46,20 @@ function emptyResponse(
     'X-Content-Type-Options': 'nosniff',
     'X-Robots-Tag': 'noindex, nofollow, noarchive',
   });
+
   if (extraHeaders) {
     for (const [key, value] of Object.entries(extraHeaders)) {
       headers.set(key, value);
     }
   }
+
   return new Response(null, { status, headers });
+}
+
+async function resolveGeminiApiKey(env?: WorkerEnv): Promise<string> {
+  const key = env?.GEMINI_API_KEY;
+
+  return typeof key === 'string' ? key.trim() : '';
 }
 
 export default {
@@ -59,23 +69,33 @@ export default {
     _ctx?: WorkerExecutionContext
   ): Promise<Response> {
     const url = new URL(request.url);
-    const rawPath = url.pathname;
     const pathname =
-      rawPath.length > 1 ? rawPath.replace(/\/+$/, '') : rawPath;
+      url.pathname.length > 1
+        ? url.pathname.replace(/\/+$/, '')
+        : url.pathname;
+
     const method = request.method.toUpperCase();
 
     if (pathname === '/api/health') {
       if (method === 'GET') {
-        return jsonResponse(200, { ok: true });
-      }
-      if (method === 'HEAD') {
-        return emptyResponse(200, {
-          'Content-Type': 'application/json; charset=utf-8',
+        const apiKey = await resolveGeminiApiKey(env);
+
+        return jsonResponse(200, {
+          ok: true,
+          ocrConfigured: Boolean(apiKey),
         });
       }
-      if (method === 'OPTIONS') {
-        return emptyResponse(204, { Allow: 'GET, HEAD, OPTIONS' });
+
+      if (method === 'HEAD') {
+        return emptyResponse(200);
       }
+
+      if (method === 'OPTIONS') {
+        return emptyResponse(204, {
+          Allow: 'GET, HEAD, OPTIONS',
+        });
+      }
+
       return jsonResponse(
         405,
         { error: 'طريقة الطلب غير مدعومة، استخدم GET لفحص الحالة.' },
@@ -85,8 +105,11 @@ export default {
 
     if (pathname === '/api/extract-license') {
       if (method === 'OPTIONS') {
-        return emptyResponse(204, { Allow: 'POST, OPTIONS' });
+        return emptyResponse(204, {
+          Allow: 'POST, OPTIONS',
+        });
       }
+
       if (method !== 'POST') {
         return jsonResponse(
           405,
@@ -99,13 +122,18 @@ export default {
       const contentLength = contentLengthHeader
         ? Number(contentLengthHeader)
         : 0;
-      if (Number.isFinite(contentLength) && contentLength > 25 * 1024 * 1024) {
+
+      if (
+        Number.isFinite(contentLength) &&
+        contentLength > 25 * 1024 * 1024
+      ) {
         return jsonResponse(413, {
           error: 'حجم الصورة كبير جداً. يرجى اختيار صورة أصغر أو ضغطها.',
         });
       }
 
       let body: unknown;
+
       try {
         body = await request.json();
       } catch {
@@ -119,9 +147,11 @@ export default {
         request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
         'unknown';
 
+      const apiKey = await resolveGeminiApiKey(env);
+
       const result = await handleExtractLicensePayload({
         body,
-        apiKey: env?.GEMINI_API_KEY,
+        apiKey,
         clientIp,
       });
 
@@ -129,7 +159,9 @@ export default {
     }
 
     if (pathname === '/api' || pathname.startsWith('/api/')) {
-      return jsonResponse(404, { error: 'نقطة النهاية غير موجودة.' });
+      return jsonResponse(404, {
+        error: 'نقطة النهاية غير موجودة.',
+      });
     }
 
     if (env?.ASSETS && typeof env.ASSETS.fetch === 'function') {
@@ -138,7 +170,9 @@ export default {
 
     return new Response('Static assets binding is not configured.', {
       status: 500,
-      headers: { 'Content-Type': 'text/plain; charset=utf-8' },
+      headers: {
+        'Content-Type': 'text/plain; charset=utf-8',
+      },
     });
   },
 };
