@@ -12,7 +12,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 const BLOCKED_EXACT_OR_PREFIX =
-  /^\/(?:package(?:-lock)?\.json|bun\.lock|tsconfig\.json|vite\.config\..+|eslint\.config\..+|server\.(?:ts|js)|firebase-applet-config\.json|firebase-blueprint\.json|firestore\.rules|security_spec\.md|metadata\.json|walkthrough\.md|dev-dist\/.*|skills\/.*|functions\/.*|shared\/.*)$/i;
+  /^\/(?:package(?:-lock)?\.json|bun\.lock|tsconfig\.json|vite\.config\..+|eslint\.config\..+|server\.(?:ts|js)|worker\.ts|wrangler\.(?:toml|jsonc?)|firebase-applet-config\.json|firebase-blueprint\.json|firestore\.rules|security_spec\.md|metadata\.json|walkthrough\.md|dev-dist\/.*|skills\/.*|functions\/.*|shared\/.*)$/i;
 
 async function createApp() {
   const app = express();
@@ -130,6 +130,20 @@ async function createApp() {
     res.json({ ok: true });
   });
 
+  app.options('/api/health', (_req: Request, res: Response) => {
+    res.setHeader('Allow', 'GET, HEAD, OPTIONS');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(204).end();
+  });
+
+  app.all('/api/health', (_req: Request, res: Response) => {
+    res.setHeader('Allow', 'GET, HEAD, OPTIONS');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(405).json({
+      error: 'طريقة الطلب غير مدعومة، استخدم GET لفحص الحالة.',
+    });
+  });
+
   app.post('/api/extract-license', async (req: Request, res: Response) => {
     const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
     const result = await handleExtractLicensePayload({
@@ -144,6 +158,25 @@ async function createApp() {
       }
     }
     res.status(result.status).json(result.body);
+  });
+
+  app.options('/api/extract-license', (_req: Request, res: Response) => {
+    res.setHeader('Allow', 'POST, OPTIONS');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(204).end();
+  });
+
+  app.all('/api/extract-license', (_req: Request, res: Response) => {
+    res.setHeader('Allow', 'POST, OPTIONS');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(405).json({
+      error: 'طريقة الطلب غير مدعومة، استخدم POST لقراءة الرخصة.',
+    });
+  });
+
+  app.use('/api', (_req: Request, res: Response) => {
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(404).json({ error: 'نقطة النهاية غير موجودة.' });
   });
 
   // Always return JSON for oversized request payloads on /api/*
