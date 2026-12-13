@@ -683,8 +683,8 @@ export const translations = {
     confirmDeleteCatalogTitle: 'حذف عنصر من الدليل',
     confirmDeleteCatalogMsg: 'هل تريد حذف هذا العنصر من الدليل؟ (لن تتأثر النقلات المسجلة سابقاً)',
 
-    // Driver Authorizations (تفاويض السواقين)
-    authorizations: 'تفاويض السائقين',
+    // Driver Authorizations (تفويض السائقين)
+    authorizations: 'تفويض السائقين',
     authPageTitle: 'إصدار تفويض سائق',
     authPageSubtitle: 'ارفع صورة الرخصة لاستخراج اسم السائق ورقم السيارة والمقطورة تلقائياً وتجهيز تفويض ميناء الإسكندرية لشركة مناسك أو البستان.',
     authCompanyLabel: 'الشركة',
@@ -731,11 +731,11 @@ export const translations = {
     msgAuthDeleted: 'تم حذف التفويض من السجل',
     confirmDeleteAuthTitle: 'حذف تفويض سائق',
     confirmDeleteAuthMsg: 'هل تريد حذف هذا التفويض من السجل نهائياً؟',
-    authHistoryTitle: 'سجل التفاويض الصادرة',
-    authHistorySubtitle: 'تفاويض جاهزة لإعادة الطباعة أو التجديد الشهري بضغطة واحدة.',
+    authHistoryTitle: 'سجل تفويض السائقين الصادر',
+    authHistorySubtitle: 'نماذج تفويض السائقين جاهزة لإعادة الطباعة أو التجديد الشهري بضغطة واحدة.',
     authHistorySearchPlaceholder: 'ابحث باسم السائق أو رقم اللوحة...',
-    authHistoryEmpty: 'لا توجد تفاويض محفوظة بعد',
-    authHistoryEmptyHint: 'ارفع صورة رخصة أو أدخل البيانات واضغط حفظ لتظهر التفاويض هنا.',
+    authHistoryEmpty: 'لا توجد نماذج تفويض السائقين محفوظة بعد',
+    authHistoryEmptyHint: 'ارفع صورة رخصة أو أدخل البيانات واضغط حفظ لتظهر نماذج تفويض السائقين هنا.',
     authStatusActive: 'ساري',
     authStatusExpiringSoon: 'ينتهي قريباً',
     authStatusExpired: 'منتهي',

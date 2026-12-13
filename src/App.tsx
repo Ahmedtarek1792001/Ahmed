@@ -3614,7 +3614,7 @@ export default function App() {
         : 'Fleet & Transport Operations | Fleet & Dispatch';
     const homeDescription =
       lang === 'ar'
-        ? 'نظام إدارة الحركة والنقل المتكامل لمتابعة أسطول السيارات والشاحنات، إدارة السائقين والتفاويض، تسجيل الرحلات والنقلات، والتقارير اليومية.'
+        ? 'نظام إدارة الحركة والنقل المتكامل لمتابعة أسطول السيارات والشاحنات، إدارة وتفويض السائقين، تسجيل الرحلات والنقلات، والتقارير اليومية.'
         : 'Integrated fleet and transport operations system for managing trucks, drivers, authorizations, trip dispatch, and daily operational reports.';
 
     const devTitle =
