@@ -25,7 +25,6 @@ import { PWAEnvironmentState } from '../hooks/usePWAInstall';
 import { parseVisitorCredentialsFromText } from '../lib/visitorAuth';
 import { BrandLogo } from './BrandLogo';
 import { LoginHudVisual } from './LoginHudVisual';
-import { PWAInstallButton } from './PWAInstallButton';
 import { OfflineIndicator } from './OfflineIndicator';
 import { getUserDisplayName, getUserEmail, getUserUid } from '../lib/userProfile';
 
@@ -919,7 +918,6 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
         {/* Quiet Bottom Copyright & Support Footer */}
         <footer className="space-y-3 border-t border-cyan-500/15 pt-4 text-center text-[11px] text-slate-400">
           <div className="flex flex-wrap items-center justify-center gap-2">
-            <PWAInstallButton lang={lang} pwa={pwa} variant="auth-card" />
             <a
               href={FACEBOOK_PROFILE_URL}
               target="_blank"
