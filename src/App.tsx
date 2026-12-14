@@ -162,7 +162,6 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { EditTripModal } from './components/EditTripModal';
 import { CloudSyncModal } from './components/CloudSyncModal';
 import { AuthGateView } from './components/AuthGateView';
-import { LandingPageView } from './components/LandingPageView';
 import { AboutDeveloperView } from './components/AboutDeveloperView';
 import { MaintenanceView } from './components/MaintenanceView';
 import { MaintenanceControlModal } from './components/MaintenanceControlModal';
@@ -3410,17 +3409,6 @@ export default function App() {
     }
   })();
 
-  const hasStoredSessionHint = (() => {
-    try {
-      return Boolean(
-        localStorage.getItem('active_workspace_id') ||
-          localStorage.getItem(KNOWN_OWNER_DEVICE_KEY)
-      );
-    } catch {
-      return false;
-    }
-  })();
-
   const hasPendingAuthCallback =
     previewLogin ||
     Boolean(pendingInvite) ||
@@ -3430,37 +3418,6 @@ export default function App() {
 
   const isAboutDeveloperVisible =
     currentPath === '/about-developer' && !hasPendingAuthCallback;
-
-  const hasAuthRouteOrPendingState =
-    currentPath === '/login' ||
-    currentPath === '/about-developer' ||
-    hasPendingAuthCallback ||
-    authGateLocked ||
-    rejectedNotice ||
-    inactivityLocked ||
-    inviteBlockedNotice;
-
-  const isLandingPageVisible =
-    !isVisitorMode &&
-    !user &&
-    !hasAuthRouteOrPendingState &&
-    (!hasStoredSessionHint || authReady);
-
-  const handleBackToHomeFromAuth = useCallback(() => {
-    try {
-      localStorage.removeItem('require_auth_gate_v1');
-      sessionStorage.removeItem('rejected_notice_v1');
-      sessionStorage.removeItem('inactivity_lock_v1');
-      sessionStorage.removeItem('invite_blocked_notice_v1');
-    } catch {
-      // ignore storage errors
-    }
-    setAuthGateLocked(false);
-    setRejectedNotice(false);
-    setInactivityLocked(false);
-    setInviteBlockedNotice(false);
-    navigatePath('/');
-  }, [navigatePath]);
 
   // Normalize /login back to / once authenticated inside the workspace
   useEffect(() => {
@@ -3738,9 +3695,8 @@ export default function App() {
   const isMaintenanceBlocked =
     previewMaintenance || (authReady && maintenanceConfig.enabled && !isOwnerEmail);
 
-  const isPublicLandingActive = !isMaintenanceBlocked && isLandingPageVisible;
   const isPublicDeveloperActive = !isMaintenanceBlocked && isAboutDeveloperVisible;
-  const isIndexableRoute = isPublicLandingActive || isPublicDeveloperActive;
+  const isIndexableRoute = isPublicDeveloperActive;
 
   // Dynamic SEO, OpenGraph, Twitter, and Schema.org JSON-LD metadata across all pages
   useEffect(() => {
@@ -3748,11 +3704,7 @@ export default function App() {
     const ogImageUrl = `${origin}/og-cover.jpg`;
     const developerUrl = 'https://byahmedtarek.online';
 
-    const homeTitle =
-      lang === 'ar'
-        ? `${resolvedBrandTitle} | إدارة الأسطول والسائقين والتوازيع`
-        : 'Fleet & Transport Operations | Fleet & Dispatch';
-    const homeDescription =
+    const siteDescription =
       lang === 'ar'
         ? 'نظام إدارة الحركة والنقل المتكامل لمتابعة أسطول السيارات والشاحنات، إدارة وتفويض السائقين، تسجيل التوازيع والنقلات، والتقارير اليومية.'
         : 'Integrated fleet and transport operations system for managing trucks, drivers, authorizations, trip dispatch, and daily operational reports.';
@@ -3774,22 +3726,14 @@ export default function App() {
         ? 'مساحة التشغيل الداخلية لنظام إدارة الحركة والنقل — Designed & Developed by Ahmed Tarek.'
         : 'Internal workspace for Fleet & Transport Operations — Designed & Developed by Ahmed Tarek.';
 
-    const pageTitle = isPublicDeveloperActive
-      ? devTitle
-      : isPublicLandingActive
-        ? homeTitle
-        : privateTitle;
+    const pageTitle = isPublicDeveloperActive ? devTitle : privateTitle;
     const pageDescription = isPublicDeveloperActive
       ? devDescription
-      : isPublicLandingActive
-        ? homeDescription
-        : privateDescription;
+      : privateDescription;
     const ogType = isPublicDeveloperActive ? 'profile' : 'website';
     const pageUrl = isPublicDeveloperActive
       ? `${origin}/about-developer`
-      : isPublicLandingActive
-        ? `${origin}/`
-        : `${origin}${window.location.pathname}`;
+      : `${origin}${window.location.pathname}`;
 
     document.title = pageTitle;
 
@@ -3886,7 +3830,7 @@ export default function App() {
       operatingSystem: 'Web, Android, iOS',
       inLanguage: 'ar',
       image: ogImageUrl,
-      description: homeDescription,
+      description: siteDescription,
       creator: { '@id': `${developerUrl}/#person` },
       author: { '@id': `${developerUrl}/#person` },
       publisher: { '@id': `${developerUrl}/#person` },
@@ -3926,7 +3870,6 @@ export default function App() {
   }, [
     isIndexableRoute,
     isPublicDeveloperActive,
-    isPublicLandingActive,
     isAuthGateVisible,
     currentPageLabel,
     resolvedBrandTitle,
@@ -3972,26 +3915,6 @@ export default function App() {
           onSignInClick={() => navigatePath('/login')}
           isAuthenticated={Boolean(user || isVisitorMode)}
           brandTitle={resolvedBrandTitle}
-          logoDataUrl={brandingConfig.logoDataUrl}
-        />
-        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
-      </>
-    );
-  }
-
-  if (isLandingPageVisible) {
-    return (
-      <>
-        <LandingPageView
-          lang={lang}
-          setLang={setLang}
-          theme={theme}
-          toggleTheme={toggleTheme}
-          onSignInClick={() => navigatePath('/login')}
-          onOpenDeveloperPage={() => navigatePath('/about-developer')}
-          pwa={pwa}
-          brandTitle={resolvedBrandTitle}
-          managedByName={resolvedManagedByName}
           logoDataUrl={brandingConfig.logoDataUrl}
         />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
@@ -4048,7 +3971,7 @@ export default function App() {
           brandSubtitle={resolvedBrandSubtitle}
           managedByName={resolvedManagedByName}
           logoDataUrl={brandingConfig.logoDataUrl}
-          onBackToHome={handleBackToHomeFromAuth}
+          onOpenDeveloperPage={() => navigatePath('/about-developer')}
         />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       </>

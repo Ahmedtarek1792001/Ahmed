@@ -2,11 +2,10 @@ import React, { useState } from 'react';
 import { User } from 'firebase/auth';
 import {
   AlertTriangle,
-  ArrowLeft,
-  ArrowRight,
   CheckCircle2,
   ClipboardPaste,
   Clock,
+  Code2,
   Copy,
   ExternalLink,
   Eye,
@@ -79,7 +78,7 @@ interface AuthGateViewProps {
   brandSubtitle?: string;
   managedByName?: string;
   logoDataUrl?: string;
-  onBackToHome?: () => void;
+  onOpenDeveloperPage?: () => void;
 }
 
 const GoogleMark: React.FC<{ className?: string }> = ({
@@ -144,17 +143,14 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
   visitorError = null,
   brandTitle,
   brandSubtitle,
-  managedByName,
   logoDataUrl,
-  onBackToHome,
+  onOpenDeveloperPage,
 }) => {
   const resolvedBrandTitle = brandTitle?.trim() || t('brandTitle');
   const resolvedBrandSubtitle =
     brandSubtitle?.trim() || t('authCommandSubtitle');
-  const resolvedManagedByName = managedByName?.trim() || t('managedByName');
 
   const [authTab, setAuthTab] = useState<'work' | 'visitor'>('work');
-  const [magicEmail, setMagicEmail] = useState('');
   const [confirmLinkEmail, setConfirmLinkEmail] = useState('');
   const [showInviteInput, setShowInviteInput] = useState(false);
   const [preLoginInviteInput, setPreLoginInviteInput] = useState('');
@@ -246,18 +242,14 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
               >
                 {t('exitLoginPreview')}
               </button>
-            ) : onBackToHome ? (
+            ) : onOpenDeveloperPage ? (
               <button
                 type="button"
-                onClick={onBackToHome}
-                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md px-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/10 hover:text-white"
+                onClick={onOpenDeveloperPage}
+                className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-cyan-500/20 bg-[#122b38]/80 px-2.5 text-xs font-medium text-cyan-200 transition-colors hover:border-cyan-400/45 hover:bg-[#173646] hover:text-white"
               >
-                {lang === 'ar' ? (
-                  <ArrowRight className="h-3.5 w-3.5 shrink-0" />
-                ) : (
-                  <ArrowLeft className="h-3.5 w-3.5 shrink-0" />
-                )}
-                <span>{lang === 'ar' ? 'الرئيسية' : 'Home'}</span>
+                <Code2 className="h-3.5 w-3.5 shrink-0 text-cyan-300" />
+                <span>{lang === 'ar' ? 'عن المطور' : 'About Developer'}</span>
               </button>
             ) : (
               <span />
@@ -541,117 +533,6 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
                           </>
                         )}
                       </button>
-
-                      {/* Passwordless Email Magic Link */}
-                      {onSendEmailLink && !previewLogin && (
-                        <>
-                          <div className="relative flex items-center py-0.5">
-                            <div className="flex-grow border-t border-cyan-500/20" />
-                            <span className="mx-3 shrink-0 text-[11px] font-medium text-slate-400">
-                              {t('emailLinkDivider')}
-                            </span>
-                            <div className="flex-grow border-t border-cyan-500/20" />
-                          </div>
-
-                          {sentMagicLinkEmail ? (
-                            <div className="space-y-3 rounded-md border border-emerald-400/35 bg-emerald-950/40 p-3.5 text-xs">
-                              <div className="flex items-start gap-2">
-                                <CheckCircle2 className="mt-0.5 h-4 w-4 shrink-0 text-emerald-300" />
-                                <div className="min-w-0 space-y-1">
-                                  <div className="font-bold text-emerald-100">
-                                    {t('emailLinkSentTitle')}
-                                  </div>
-                                  <div className="truncate font-mono text-[11px] text-emerald-200">
-                                    {sentMagicLinkEmail}
-                                  </div>
-                                  <p className="leading-relaxed text-emerald-100/85">
-                                    {t('emailLinkSentDesc')}
-                                  </p>
-                                </div>
-                              </div>
-
-                              <div className="flex items-center justify-between gap-2 pt-1">
-                                <button
-                                  type="button"
-                                  disabled={isSendingEmailLink}
-                                  onClick={() =>
-                                    void onSendEmailLink(sentMagicLinkEmail)
-                                  }
-                                  className="inline-flex h-8 items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-300/35 bg-emerald-500/20 px-3 text-[11px] font-semibold text-emerald-100 transition-colors hover:bg-emerald-500/30 disabled:opacity-60"
-                                >
-                                  {isSendingEmailLink ? (
-                                    <Loader2 className="h-3 w-3 animate-spin" />
-                                  ) : (
-                                    <RefreshCw className="h-3 w-3" />
-                                  )}
-                                  <span>{t('emailLinkResend')}</span>
-                                </button>
-
-                                <button
-                                  type="button"
-                                  onClick={() => {
-                                    setMagicEmail(sentMagicLinkEmail);
-                                    onResetEmailLink?.();
-                                  }}
-                                  className="whitespace-nowrap rounded-md px-2.5 py-1 text-[11px] font-semibold text-slate-200 transition-colors hover:bg-white/10 hover:text-white"
-                                >
-                                  {t('emailLinkChangeEmail')}
-                                </button>
-                              </div>
-                            </div>
-                          ) : (
-                            <form
-                              onSubmit={(e) => {
-                                e.preventDefault();
-                                if (isSendingEmailLink) return;
-                                void onSendEmailLink(magicEmail);
-                              }}
-                              className="space-y-2.5"
-                            >
-                              <label
-                                htmlFor="auth-magic-email"
-                                className="block text-xs font-medium text-slate-300"
-                              >
-                                {t('emailLinkLabel')}
-                              </label>
-                              <input
-                                id="auth-magic-email"
-                                type="email"
-                                dir="ltr"
-                                required
-                                autoComplete="email"
-                                value={magicEmail}
-                                onChange={(e) => setMagicEmail(e.target.value)}
-                                placeholder={t('emailLinkPlaceholder')}
-                                className="h-10 w-full rounded-md border border-transparent bg-white px-3 text-sm text-slate-900 placeholder:text-slate-400 focus:border-cyan-400 focus:outline-none focus:ring-2 focus:ring-cyan-400/40"
-                              />
-                              <button
-                                type="submit"
-                                disabled={isSendingEmailLink}
-                                className="inline-flex h-10 w-full items-center justify-center gap-2 whitespace-nowrap rounded-md bg-[#324f5e] px-4 text-xs font-bold text-white transition-colors hover:bg-[#3f6274] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400 disabled:cursor-not-allowed disabled:opacity-70"
-                              >
-                                {isSendingEmailLink ? (
-                                  <>
-                                    <Loader2 className="h-4 w-4 shrink-0 animate-spin" />
-                                    <span>{t('emailLinkSending')}</span>
-                                  </>
-                                ) : (
-                                  <>
-                                    <Mail className="h-4 w-4 shrink-0" />
-                                    <span>{t('emailLinkSendBtn')}</span>
-                                  </>
-                                )}
-                              </button>
-
-                              {emailLinkError && (
-                                <div className="rounded-md border border-rose-400/40 bg-rose-950/60 px-3 py-2 text-xs leading-relaxed text-rose-100">
-                                  {emailLinkError}
-                                </div>
-                              )}
-                            </form>
-                          )}
-                        </>
-                      )}
 
                       {!previewLogin && onApplyPreLoginInvite && (
                         <div className="flex justify-center pt-1">
@@ -1016,12 +897,13 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
           </div>
 
           <div>
-            © {resolvedManagedByName} ·{' '}
+            {lang === 'ar' ? 'مصمم ومطور الموقع' : 'Designed & Developed by'}{' '}
             <a
               href="https://byahmedtarek.online"
               target="_blank"
               rel="noopener noreferrer author"
-              className="font-semibold text-cyan-300/90 underline-offset-4 hover:text-white hover:underline"
+              dir="ltr"
+              className="inline-block font-semibold text-cyan-300/90 underline-offset-4 hover:text-white hover:underline"
             >
               Ahmed Tarek
             </a>

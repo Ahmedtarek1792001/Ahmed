@@ -1,9 +1,9 @@
 User-agent: *
-Allow: /$
 Allow: /about-developer
 Allow: /og-cover.jpg
 Allow: /assets/
 Allow: /src/assets/
+Disallow: /$
 Disallow: /login
 Disallow: /api/
 Disallow: /*?*join=
