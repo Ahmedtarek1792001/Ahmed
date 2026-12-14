@@ -12,3 +12,6 @@ Disallow: /*?*mode=
 Disallow: /*?*oobCode=
 Disallow: /*?*apiKey=
 Disallow: /*?*continueUrl=
+
+Sitemap: https://byahmedtarek.online/sitemap.xml
+

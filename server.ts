@@ -45,6 +45,7 @@ async function createApp() {
     );
     const isPublicAssetOrRobot =
       req.path === '/robots.txt' ||
+      req.path === '/sitemap.xml' ||
       req.path === '/manifest.webmanifest' ||
       req.path === '/sw.js' ||
       req.path === '/sw-notifications.js' ||

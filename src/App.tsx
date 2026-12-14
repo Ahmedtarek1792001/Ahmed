@@ -180,8 +180,22 @@ import {
   requestDeviceNotificationPermission,
   sendDeviceNotification,
 } from './lib/licenseAlerts';
-import { copyTextToClipboard } from './lib/whatsappSummary';
+import {
+  buildWhatsAppDailySummary,
+  copyTextToClipboard,
+} from './lib/whatsappSummary';
 import { onSecurityShieldBlocked } from './lib/securityShield';
+import { SmartAlertsBell } from './components/SmartAlertsBell';
+import {
+  addOneMonthIso,
+  buildSmartAlerts,
+  checkAndNotifyUrgentAuthorizations,
+  clearDismissedSmartAlerts,
+  dismissSmartAlertForToday,
+  hasCopiedWhatsAppForDate,
+  markWhatsAppCopiedForDate,
+  readDismissedSmartAlerts,
+} from './lib/smartAlerts';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { parseJoinCodeOrLink } from './lib/inviteParser';
 import {
@@ -339,6 +353,12 @@ export default function App() {
   });
   const [notificationPermission, setNotificationPermission] =
     useState<DeviceNotificationState>(() => getDeviceNotificationState());
+  const [dismissedSmartAlertIds, setDismissedSmartAlertIds] = useState<
+    Set<string>
+  >(() => readDismissedSmartAlerts(todayDate));
+  const [whatsAppCopiedToday, setWhatsAppCopiedToday] = useState<boolean>(() =>
+    hasCopiedWhatsAppForDate(todayDate)
+  );
 
   // Pending supervisor invite link state (?join=wsId&owner=ownerUid)
   const [pendingInvite, setPendingInvite] = useState<{
@@ -3534,23 +3554,43 @@ export default function App() {
   }, []);
 
   useEffect(() => {
+    setDismissedSmartAlertIds(readDismissedSmartAlerts(todayDate));
+    setWhatsAppCopiedToday(hasCopiedWhatsAppForDate(todayDate));
+  }, [todayDate]);
+
+  useEffect(() => {
     if (!authReady || isAuthGateVisible) return;
     if (notificationPermission !== 'granted') return;
     void checkAndNotifyUrgentLicenses(vehicles, todayDate, lang);
-  }, [authReady, isAuthGateVisible, notificationPermission, vehicles, todayDate, lang]);
+    void checkAndNotifyUrgentAuthorizations(authorizations, todayDate, lang);
+  }, [
+    authReady,
+    isAuthGateVisible,
+    notificationPermission,
+    vehicles,
+    authorizations,
+    todayDate,
+    lang,
+  ]);
 
   const handleEnableNotifications = async () => {
     const perm = await requestDeviceNotificationPermission();
     setNotificationPermission(perm);
     if (perm === 'granted') {
       showToast('success', t('msgNotificationsEnabled'));
-      const sent = await checkAndNotifyUrgentLicenses(
+      const sentLicenses = await checkAndNotifyUrgentLicenses(
         vehicles,
         todayDate,
         lang,
         true
       );
-      if (sent === 0) {
+      const sentAuths = await checkAndNotifyUrgentAuthorizations(
+        authorizations,
+        todayDate,
+        lang,
+        true
+      );
+      if (sentLicenses + sentAuths === 0) {
         await sendDeviceNotification(
           resolvedBrandTitle,
           t('msgNotificationsEnabled'),
@@ -3569,13 +3609,19 @@ export default function App() {
       await handleEnableNotifications();
       return;
     }
-    const urgentSent = await checkAndNotifyUrgentLicenses(
+    const urgentLicenses = await checkAndNotifyUrgentLicenses(
       vehicles,
       todayDate,
       lang,
       true
     );
-    if (urgentSent === 0) {
+    const urgentAuths = await checkAndNotifyUrgentAuthorizations(
+      authorizations,
+      todayDate,
+      lang,
+      true
+    );
+    if (urgentLicenses + urgentAuths === 0) {
       await sendDeviceNotification(
         t('licenseAlertsTitle'),
         t('msgNotificationsEnabled'),
@@ -3588,10 +3634,91 @@ export default function App() {
   const handleCopyWhatsAppSummary = async (summaryText: string) => {
     const ok = await copyTextToClipboard(summaryText);
     if (ok) {
+      markWhatsAppCopiedForDate(todayDate);
+      setWhatsAppCopiedToday(true);
       showToast('success', t('msgWhatsappCopied'));
     } else {
       showToast('error', t('errClipboardFailed'));
     }
+  };
+
+  const handleCopyWhatsAppToday = () => {
+    const summaryText = buildWhatsAppDailySummary({
+      lang,
+      date: todayDate,
+      trips,
+      vehicles,
+      internalStorage,
+      brandTitle: resolvedBrandTitle,
+      managedByName: resolvedManagedByName,
+    });
+    void handleCopyWhatsAppSummary(summaryText);
+  };
+
+  const handleRenewAuthorizationFromAlert = (authRec: DriverAuthorization) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    const nextStart = todayDate;
+    const nextEnd = addOneMonthIso(todayDate);
+    if (isCloudActive && activeWorkspace) {
+      void updateAuthorizationDoc(activeWorkspace.id, authRec.id, {
+        startDate: nextStart,
+        endDate: nextEnd,
+        showStamp: authRec.showStamp ?? true,
+      }).catch(notifySyncError);
+    } else {
+      setAuthorizations((prev) =>
+        prev.map((a) =>
+          a.id === authRec.id
+            ? {
+                ...a,
+                startDate: nextStart,
+                endDate: nextEnd,
+                showStamp: a.showStamp ?? true,
+              }
+            : a
+        )
+      );
+    }
+    showToast('success', t('msgAuthRenewed'));
+  };
+
+  const allSmartAlerts = useMemo(
+    () =>
+      buildSmartAlerts({
+        lang,
+        todayDate,
+        vehicles,
+        drivers,
+        trips,
+        authorizations,
+        whatsAppCopiedToday,
+      }),
+    [lang, todayDate, vehicles, drivers, trips, authorizations, whatsAppCopiedToday]
+  );
+
+  const visibleSmartAlerts = useMemo(
+    () => allSmartAlerts.filter((a) => !dismissedSmartAlertIds.has(a.id)),
+    [allSmartAlerts, dismissedSmartAlertIds]
+  );
+
+  const dismissedSmartAlertsCount =
+    allSmartAlerts.length - visibleSmartAlerts.length;
+
+  const handleDismissSmartAlert = (alertId: string) => {
+    dismissSmartAlertForToday(alertId, todayDate);
+    setDismissedSmartAlertIds((prev) => {
+      const next = new Set(prev);
+      next.add(alertId);
+      return next;
+    });
+  };
+
+  const handleRestoreSmartAlerts = () => {
+    clearDismissedSmartAlerts();
+    setDismissedSmartAlertIds(new Set());
   };
 
   const exitLoginPreview = () => {
@@ -4263,6 +4390,21 @@ export default function App() {
               </button>
             )}
 
+            <SmartAlertsBell
+              lang={lang}
+              alerts={visibleSmartAlerts}
+              dismissedCount={dismissedSmartAlertsCount}
+              isVisitorMode={isVisitorMode}
+              notificationPermission={notificationPermission}
+              onEnableNotifications={() => void handleEnableNotifications()}
+              onNavigate={selectPage}
+              onRenewAuthorization={handleRenewAuthorizationFromAlert}
+              onQuickAssignVehicle={handleQuickAssignVehicle}
+              onCopyWhatsAppToday={handleCopyWhatsAppToday}
+              onDismissAlert={handleDismissSmartAlert}
+              onRestoreDismissed={handleRestoreSmartAlerts}
+            />
+
             <button
               type="button"
               role="switch"
@@ -4376,11 +4518,14 @@ export default function App() {
               vehicles={vehicles}
               trips={trips}
               internalStorage={internalStorage}
+              smartAlerts={visibleSmartAlerts}
+              isVisitorMode={isVisitorMode}
               notificationPermission={notificationPermission}
               onEnableNotifications={() => void handleEnableNotifications()}
               onCopyWhatsAppSummary={(txt) => void handleCopyWhatsAppSummary(txt)}
               onNavigate={selectPage}
               onQuickAssignVehicle={handleQuickAssignVehicle}
+              onRenewAuthorization={handleRenewAuthorizationFromAlert}
               onEditTrip={(trip) => {
                 if (isVisitorMode) {
                   showToast('info', t('msgVisitorReadOnly'));
@@ -4399,6 +4544,9 @@ export default function App() {
               lang={lang}
               todayDate={todayDate}
               vehicles={vehicles}
+              drivers={drivers}
+              trips={trips}
+              authorizations={authorizations}
               driverSuggestions={allDriverSuggestions}
               catalogItems={catalogItems}
               preselectedTruckId={preselectedTruckId}

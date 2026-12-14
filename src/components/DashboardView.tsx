@@ -3,15 +3,20 @@ import {
   AlertTriangle,
   ArrowUpRight,
   BellRing,
+  FileBadge2,
   MessageCircle,
   Pencil,
   Plus,
+  RefreshCw,
+  Sparkles,
   Trash2,
   Truck,
   Route,
   Scale,
+  Wrench,
 } from 'lucide-react';
 import {
+  DriverAuthorization,
   InternalStorageRecord,
   Language,
   normalizeTripPoints,
@@ -25,6 +30,7 @@ import {
   DeviceNotificationState,
   getVehicleLicenseAlerts,
 } from '../lib/licenseAlerts';
+import { SmartAlert } from '../lib/smartAlerts';
 import { buildWhatsAppDailySummary } from '../lib/whatsappSummary';
 
 interface DashboardViewProps {
@@ -33,11 +39,14 @@ interface DashboardViewProps {
   vehicles: Vehicle[];
   trips: Trip[];
   internalStorage: InternalStorageRecord[];
+  smartAlerts?: SmartAlert[];
+  isVisitorMode?: boolean;
   notificationPermission: DeviceNotificationState;
   onEnableNotifications: () => void;
   onCopyWhatsAppSummary: (summaryText: string) => void;
   onNavigate: (page: PageId) => void;
   onQuickAssignVehicle: (vehicleId: string) => void;
+  onRenewAuthorization?: (auth: DriverAuthorization) => void;
   onEditTrip: (trip: Trip) => void;
   onDeleteTrip: (trip: Trip) => void;
   brandTitle?: string;
@@ -50,11 +59,14 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
   vehicles,
   trips,
   internalStorage,
+  smartAlerts = [],
+  isVisitorMode = false,
   notificationPermission,
   onEnableNotifications,
   onCopyWhatsAppSummary,
   onNavigate,
   onQuickAssignVehicle,
+  onRenewAuthorization,
   onEditTrip,
   onDeleteTrip,
   brandTitle,
@@ -62,6 +74,11 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
 }) => {
   const t = (k: Parameters<typeof getTranslation>[1]) => getTranslation(lang, k);
   const [typeFilter, setTypeFilter] = useState<'all' | VehicleType>('all');
+
+  const opsSmartAlerts = useMemo(
+    () => smartAlerts.filter((a) => a.category !== 'license').slice(0, 4),
+    [smartAlerts]
+  );
 
   const todayTrips = useMemo(
     () => trips.filter((tr) => tr.date === todayDate),
@@ -247,6 +264,118 @@ export const DashboardView: React.FC<DashboardViewProps> = ({
         </section>
         );
       })()}
+
+      {/* Smart Operations Alerts (Port Authorizations, Fair Dispatch, Maintenance Duration, End-of-Shift) */}
+      {opsSmartAlerts.length > 0 && (
+        <section className="rounded-2xl border border-blue-200/80 bg-white p-4 shadow-xs dark:border-blue-900/60 dark:bg-slate-900/90">
+          <div className="mb-3 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2">
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-blue-50 text-blue-600 dark:bg-blue-950/70 dark:text-blue-400">
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              <h3 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                {t('smartDashboardAlertsTitle')} ({opsSmartAlerts.length})
+              </h3>
+            </div>
+          </div>
+
+          <div className="grid grid-cols-1 gap-2.5 md:grid-cols-2">
+            {opsSmartAlerts.map((alert) => {
+              const isCritical = alert.severity === 'critical';
+              const isWarning = alert.severity === 'warning';
+              const cardBorder = isCritical
+                ? 'border-rose-200/90 bg-rose-50/70 dark:border-rose-900/60 dark:bg-rose-950/25'
+                : isWarning
+                  ? 'border-amber-200/90 bg-amber-50/65 dark:border-amber-900/60 dark:bg-amber-950/25'
+                  : 'border-slate-200/80 bg-slate-50/70 dark:border-slate-800 dark:bg-slate-950/50';
+
+              const iconTone = isCritical
+                ? 'text-rose-600 dark:text-rose-400'
+                : isWarning
+                  ? 'text-amber-600 dark:text-amber-400'
+                  : 'text-blue-600 dark:text-blue-400';
+
+              const canRunAction =
+                !isVisitorMode ||
+                (alert.actionType !== 'renew-auth' &&
+                  alert.actionType !== 'assign-vehicle');
+
+              return (
+                <div
+                  key={alert.id}
+                  className={`flex items-center justify-between gap-3 rounded-xl border px-3.5 py-2.5 ${cardBorder}`}
+                >
+                  <div className="flex items-start gap-2.5 min-w-0">
+                    <span className={`mt-0.5 shrink-0 ${iconTone}`}>
+                      {alert.category === 'authorization' ? (
+                        <FileBadge2 className="h-4 w-4" />
+                      ) : alert.category === 'fairness' ? (
+                        <Scale className="h-4 w-4" />
+                      ) : alert.category === 'maintenance' ? (
+                        <Wrench className="h-4 w-4" />
+                      ) : (
+                        <MessageCircle className="h-4 w-4" />
+                      )}
+                    </span>
+                    <div className="min-w-0">
+                      <div className="truncate text-xs font-bold text-slate-900 dark:text-white">
+                        {alert.title}
+                      </div>
+                      <div className="mt-0.5 line-clamp-1 text-[11px] text-slate-600 dark:text-slate-300">
+                        {alert.message}
+                      </div>
+                    </div>
+                  </div>
+
+                  {alert.actionLabel && canRunAction && (
+                    <button
+                      type="button"
+                      onClick={() => {
+                        if (
+                          alert.actionType === 'renew-auth' &&
+                          alert.authorization &&
+                          onRenewAuthorization
+                        ) {
+                          onRenewAuthorization(alert.authorization);
+                        } else if (
+                          alert.actionType === 'assign-vehicle' &&
+                          alert.vehicleId
+                        ) {
+                          onQuickAssignVehicle(alert.vehicleId);
+                        } else if (alert.actionType === 'copy-whatsapp') {
+                          const summary = buildWhatsAppDailySummary({
+                            lang,
+                            date: todayDate,
+                            vehicles,
+                            trips,
+                            internalStorage,
+                            brandTitle,
+                            managedByName,
+                          });
+                          onCopyWhatsAppSummary(summary);
+                        } else if (alert.targetPage) {
+                          onNavigate(alert.targetPage);
+                        }
+                      }}
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-lg px-2.5 py-1.5 text-[11px] font-bold transition-colors whitespace-nowrap ${
+                        alert.actionType === 'renew-auth' ||
+                        alert.actionType === 'copy-whatsapp'
+                          ? 'bg-emerald-600 text-white hover:bg-emerald-700'
+                          : 'border border-slate-200 bg-white text-slate-800 hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-100'
+                      }`}
+                    >
+                      {alert.actionType === 'renew-auth' && (
+                        <RefreshCw className="h-3 w-3" />
+                      )}
+                      <span>{alert.actionLabel}</span>
+                    </button>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </section>
+      )}
 
       {/* Executive KPI Grid */}
       <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">

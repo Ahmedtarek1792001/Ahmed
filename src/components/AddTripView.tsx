@@ -1,10 +1,20 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Check, RotateCcw, Search } from 'lucide-react';
+import {
+  AlertTriangle,
+  Check,
+  Info,
+  RotateCcw,
+  Search,
+  ShieldAlert,
+} from 'lucide-react';
 import {
   CatalogItem,
+  Driver,
+  DriverAuthorization,
   Language,
   normalizeTripPoints,
   ShiftType,
+  Trip,
   TripPoints,
   Vehicle,
 } from '../types/fleet';
@@ -13,11 +23,15 @@ import {
   COMMON_GRAIN_ITEMS,
   normalizeArabicText,
 } from '../lib/cargoClassification';
+import { analyzeTripDraft } from '../lib/smartAlerts';
 
 interface AddTripViewProps {
   lang: Language;
   todayDate: string;
   vehicles: Vehicle[];
+  drivers?: Driver[];
+  trips?: Trip[];
+  authorizations?: DriverAuthorization[];
   driverSuggestions: string[];
   catalogItems?: CatalogItem[];
   preselectedTruckId: string;
@@ -40,6 +54,9 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
   lang,
   todayDate,
   vehicles,
+  drivers = [],
+  trips = [],
+  authorizations = [],
   driverSuggestions,
   catalogItems = [],
   preselectedTruckId,
@@ -60,6 +77,7 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
   const [tripDate, setTripDate] = useState(todayDate);
   const [points, setPoints] = useState<TripPoints>(1);
   const [autoAppliedDest, setAutoAppliedDest] = useState<string | null>(null);
+  const [confirmCriticalBypass, setConfirmCriticalBypass] = useState(false);
 
   useEffect(() => {
     if (preselectedTruckId) {
@@ -178,6 +196,63 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
     }
   };
 
+  const unavailableSearchMatch = useMemo(() => {
+    const q = truckSearch.trim().toLowerCase();
+    if (!q) return null;
+    return (
+      vehicles.find(
+        (v) =>
+          v.status !== 'available' &&
+          (v.code.toLowerCase().includes(q) ||
+            v.plate.toLowerCase().includes(q) ||
+            (v.trailerPlate?.toLowerCase().includes(q) ?? false))
+      ) ?? null
+    );
+  }, [vehicles, truckSearch]);
+
+  const draftWarnings = useMemo(
+    () =>
+      analyzeTripDraft({
+        lang,
+        truckId,
+        driverName,
+        cargo,
+        destination,
+        tons: tons.trim() === '' ? 0 : Number(tons),
+        shift,
+        tripDate,
+        todayDate,
+        vehicles,
+        drivers,
+        trips,
+        authorizations,
+      }),
+    [
+      lang,
+      truckId,
+      driverName,
+      cargo,
+      destination,
+      tons,
+      shift,
+      tripDate,
+      todayDate,
+      vehicles,
+      drivers,
+      trips,
+      authorizations,
+    ]
+  );
+
+  const hasCriticalWarning = useMemo(
+    () => draftWarnings.some((w) => w.level === 'critical'),
+    [draftWarnings]
+  );
+
+  useEffect(() => {
+    setConfirmCriticalBypass(false);
+  }, [truckId, driverName, cargo, destination, shift, tripDate]);
+
   const handleReset = () => {
     setTruckSearch('');
     setTruckId('');
@@ -190,10 +265,15 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
     setPoints(1);
     setAutoAppliedDest(null);
     setTripDate(todayDate);
+    setConfirmCriticalBypass(false);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
     e.preventDefault();
+    if (hasCriticalWarning && !confirmCriticalBypass) {
+      setConfirmCriticalBypass(true);
+      return;
+    }
     const numericTons = tons.trim() === '' ? 0 : Number(tons);
     const ok = onAddTrip({
       truckId,
@@ -218,6 +298,7 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
       setAutoAppliedDest(null);
       setTruckSearch('');
       setTruckId('');
+      setConfirmCriticalBypass(false);
     }
   };
 
@@ -277,6 +358,17 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
                 ))}
               </select>
             </div>
+
+            {unavailableSearchMatch && filteredVehicles.length === 0 && (
+              <div className="flex items-center gap-2 rounded-xl border border-amber-200 bg-amber-50/90 px-3 py-2 text-xs font-semibold text-amber-900 dark:border-amber-800/70 dark:bg-amber-950/50 dark:text-amber-200">
+                <AlertTriangle className="h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                <span>
+                  {lang === 'ar'
+                    ? `السيارة ${unavailableSearchMatch.code} غير ظاهرة لأنها في حالة "${unavailableSearchMatch.status === 'maintenance' ? 'صيانة' : 'متوقفة'}".`
+                    : `Truck ${unavailableSearchMatch.code} is currently marked as ${unavailableSearchMatch.status}.`}
+                </span>
+              </div>
+            )}
           </div>
 
           {/* Trip Metadata Fields */}
@@ -590,6 +682,51 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
             </div>
           </div>
 
+          {draftWarnings.length > 0 && (
+            <div
+              className={`space-y-2 rounded-2xl border p-4 ${
+                hasCriticalWarning
+                  ? 'border-rose-200 bg-rose-50/80 dark:border-rose-900/70 dark:bg-rose-950/35'
+                  : 'border-amber-200 bg-amber-50/80 dark:border-amber-900/70 dark:bg-amber-950/35'
+              }`}
+            >
+              <div className="flex items-center gap-2 text-xs font-extrabold text-slate-900 dark:text-white">
+                <ShieldAlert
+                  className={`h-4 w-4 shrink-0 ${
+                    hasCriticalWarning
+                      ? 'text-rose-600 dark:text-rose-400'
+                      : 'text-amber-600 dark:text-amber-400'
+                  }`}
+                />
+                <span>{t('smartTripCheckTitle')}</span>
+              </div>
+              <ul className="space-y-1.5">
+                {draftWarnings.map((w) => (
+                  <li
+                    key={w.id}
+                    className={`flex items-start gap-2 text-xs font-semibold ${
+                      w.level === 'critical'
+                        ? 'text-rose-800 dark:text-rose-200'
+                        : 'text-amber-900 dark:text-amber-200'
+                    }`}
+                  >
+                    {w.level === 'critical' ? (
+                      <AlertTriangle className="mt-0.5 h-3.5 w-3.5 shrink-0 text-rose-600 dark:text-rose-400" />
+                    ) : (
+                      <Info className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-600 dark:text-amber-400" />
+                    )}
+                    <span>{w.message}</span>
+                  </li>
+                ))}
+              </ul>
+              {confirmCriticalBypass && (
+                <p className="pt-1 text-[11px] font-bold text-rose-700 dark:text-rose-300">
+                  {t('smartTripConfirmBypassHint')}
+                </p>
+              )}
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-end gap-3 border-t border-slate-100 pt-5 dark:border-slate-800/80">
             <button
               type="button"
@@ -601,10 +738,18 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
             </button>
             <button
               type="submit"
-              className="inline-flex items-center gap-2 rounded-xl bg-emerald-600 px-6 py-2.5 text-sm font-bold text-white shadow-xs shadow-emerald-600/20 transition-all hover:bg-emerald-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-600 whitespace-nowrap shrink-0"
+              className={`inline-flex items-center gap-2 rounded-xl px-6 py-2.5 text-sm font-bold text-white shadow-xs transition-all focus-visible:outline-none focus-visible:ring-2 whitespace-nowrap shrink-0 ${
+                confirmCriticalBypass
+                  ? 'bg-rose-600 shadow-rose-600/20 hover:bg-rose-700 focus-visible:ring-rose-600'
+                  : 'bg-emerald-600 shadow-emerald-600/20 hover:bg-emerald-700 focus-visible:ring-emerald-600'
+              }`}
             >
               <Check className="h-4 w-4" />
-              <span>{t('saveTrip')}</span>
+              <span>
+                {confirmCriticalBypass
+                  ? t('smartTripConfirmSaveAnyway')
+                  : t('saveTrip')}
+              </span>
             </button>
           </div>
         </form>
