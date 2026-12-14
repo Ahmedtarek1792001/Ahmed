@@ -52,7 +52,7 @@ export const AboutDeveloperView: React.FC<AboutDeveloperViewProps> = ({
           num: '01',
           icon: LayoutGrid,
           title: 'تصميم وهندسة واجهات التشغيل الميداني',
-          desc: 'تطوير تجربة استخدام عربية واضحة وسريعة لقراءة بيانات الأسطول والسائقين والرحلات دون تعقيد.',
+          desc: 'تطوير تجربة استخدام عربية واضحة وسريعة لقراءة بيانات الأسطول والسائقين والتوازيع دون تعقيد.',
         },
         {
           num: '02',
@@ -246,7 +246,7 @@ export const AboutDeveloperView: React.FC<AboutDeveloperViewProps> = ({
 
                 <p className="mt-6 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-base">
                   {isAr
-                    ? 'يركّز التصميم والتطوير في هذا النظام على تحويل حركة التشغيل اليومية لأساطيل الشاحنات والسائقين والرحلات إلى منصة رقمية دقيقة، سريعة، وسهلة الاستخدام على الهواتف وأجهزة الكمبيوتر، مع بنية سحابية موثوقة.'
+                    ? 'يركّز التصميم والتطوير في هذا النظام على تحويل حركة التشغيل اليومية لأساطيل الشاحنات والسائقين والتوازيع إلى منصة رقمية دقيقة، سريعة، وسهلة الاستخدام على الهواتف وأجهزة الكمبيوتر، مع بنية سحابية موثوقة.'
                     : 'Focused on designing and engineering reliable web applications and operational platforms—turning daily fleet logistics, driver scheduling, and dispatch reporting into a fast, cohesive experience across desktop and mobile.'}
                 </p>
 
