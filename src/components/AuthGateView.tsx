@@ -15,7 +15,6 @@ import {
   Lock,
   LogOut,
   Mail,
-  MessageCircle,
   RefreshCw,
   ShieldAlert,
   XCircle,
@@ -100,6 +99,42 @@ const GoogleMark: React.FC<{ className?: string }> = ({
     <path
       fill="#EA4335"
       d="M12 4.75c1.77 0 3.35.61 4.6 1.8l3.42-3.42C17.95 1.19 15.24 0 12 0 7.31 0 3.26 2.7 1.29 6.62l3.99 3.14c.95-2.85 3.6-4.96 6.72-4.96Z"
+    />
+  </svg>
+);
+
+const FACEBOOK_PROFILE_URL = 'https://www.facebook.com/share/18Ze1eLY4p/';
+const LINKEDIN_PROFILE_URL = 'https://www.linkedin.com/in/ahmed-tarek179';
+
+const FacebookMark: React.FC<{ className?: string }> = ({
+  className = 'h-3.5 w-3.5',
+}) => (
+  <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M22.675 0H1.325C.593 0 0 .593 0 1.325v21.351C0 23.407.593 24 1.325 24H12.82v-9.294H9.692v-3.622h3.128V8.413c0-3.1 1.893-4.788 4.659-4.788 1.325 0 2.463.099 2.795.143v3.24l-1.918.001c-1.504 0-1.795.715-1.795 1.763v2.313h3.587l-.467 3.622h-3.12V24h6.116c.73 0 1.323-.593 1.323-1.325V1.325C24 .593 23.407 0 22.675 0Z"
+    />
+  </svg>
+);
+
+const LinkedInMark: React.FC<{ className?: string }> = ({
+  className = 'h-3.5 w-3.5',
+}) => (
+  <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M20.447 20.452h-3.554v-5.569c0-1.328-.027-3.037-1.852-3.037-1.853 0-2.136 1.445-2.136 2.939v5.667H9.351V9h3.414v1.561h.046c.477-.9 1.637-1.85 3.37-1.85 3.601 0 4.267 2.37 4.267 5.455v6.286ZM5.337 7.433a2.062 2.062 0 0 1-2.063-2.065 2.064 2.064 0 1 1 2.063 2.065Zm1.782 13.019H3.555V9h3.564v11.452ZM22.225 0H1.771C.792 0 0 .774 0 1.729v20.542C0 23.227.792 24 1.771 24h20.451C23.2 24 24 23.227 24 22.271V1.729C24 .774 23.2 0 22.222 0h.003Z"
+    />
+  </svg>
+);
+
+const WhatsAppMark: React.FC<{ className?: string }> = ({
+  className = 'h-3.5 w-3.5',
+}) => (
+  <svg viewBox="0 0 24 24" className={className} aria-hidden="true">
+    <path
+      fill="currentColor"
+      d="M20.52 3.48A11.86 11.86 0 0 0 12.06 0C5.46 0 .1 5.36.1 11.96c0 2.1.55 4.16 1.6 5.97L0 24l6.25-1.64a11.9 11.9 0 0 0 5.8 1.48h.01c6.6 0 11.96-5.36 11.96-11.96 0-3.2-1.25-6.2-3.5-8.4ZM12.06 21.8h-.01a9.9 9.9 0 0 1-5.04-1.38l-.36-.22-3.71.97.99-3.61-.24-.37a9.88 9.88 0 0 1-1.52-5.24c0-5.46 4.44-9.9 9.9-9.9 2.64 0 5.13 1.03 7 2.9a9.83 9.83 0 0 1 2.9 7c0 5.46-4.44 9.9-9.91 9.9Zm5.43-7.42c-.3-.15-1.76-.87-2.03-.97-.27-.1-.47-.15-.67.15-.2.3-.77.97-.94 1.17-.17.2-.35.22-.65.07-.3-.15-1.26-.46-2.4-1.48-.88-.79-1.48-1.76-1.66-2.06-.17-.3-.02-.46.13-.6.13-.13.3-.35.45-.52.15-.17.2-.3.3-.5.1-.2.05-.37-.02-.52-.08-.15-.67-1.62-.92-2.22-.24-.58-.49-.5-.67-.5h-.57c-.2 0-.52.07-.8.37-.27.3-1.04 1.02-1.04 2.48 0 1.46 1.07 2.88 1.22 3.08.15.2 2.1 3.2 5.08 4.49.71.3 1.26.49 1.7.62.71.23 1.36.2 1.87.12.57-.08 1.76-.72 2.01-1.42.25-.7.25-1.3.17-1.42-.07-.12-.27-.2-.57-.35Z"
     />
   </svg>
 );
@@ -886,13 +921,31 @@ export const AuthGateView: React.FC<AuthGateViewProps> = ({
           <div className="flex flex-wrap items-center justify-center gap-2">
             <PWAInstallButton lang={lang} pwa={pwa} variant="auth-card" />
             <a
+              href={FACEBOOK_PROFILE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-blue-400/35 bg-blue-500/15 px-3 py-1.5 text-[11px] font-semibold text-blue-200 transition-colors hover:border-blue-300/60 hover:bg-blue-500/25 hover:text-white"
+            >
+              <FacebookMark className="h-3.5 w-3.5 shrink-0 text-[#60a5fa]" />
+              <span>{lang === 'ar' ? 'فيسبوك' : 'Facebook'}</span>
+            </a>
+            <a
+              href={LINKEDIN_PROFILE_URL}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-sky-400/35 bg-sky-500/15 px-3 py-1.5 text-[11px] font-semibold text-sky-200 transition-colors hover:border-sky-300/60 hover:bg-sky-500/25 hover:text-white"
+            >
+              <LinkedInMark className="h-3.5 w-3.5 shrink-0 text-[#38bdf8]" />
+              <span>{lang === 'ar' ? 'لينكدإن' : 'LinkedIn'}</span>
+            </a>
+            <a
               href={whatsappSupportUrl}
               target="_blank"
               rel="noopener noreferrer"
-              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-400/30 bg-emerald-500/15 px-2.5 py-1 text-[11px] font-semibold text-emerald-200 transition-colors hover:border-emerald-300/55 hover:bg-emerald-500/25"
+              className="inline-flex items-center gap-1.5 whitespace-nowrap rounded-md border border-emerald-400/35 bg-emerald-500/15 px-3 py-1.5 text-[11px] font-semibold text-emerald-200 transition-colors hover:border-emerald-300/60 hover:bg-emerald-500/25 hover:text-white"
             >
-              <MessageCircle className="h-3.5 w-3.5 shrink-0" />
-              <span>{t('whatsappSupportBtn')}</span>
+              <WhatsAppMark className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
+              <span>{lang === 'ar' ? 'واتساب' : 'WhatsApp'}</span>
             </a>
           </div>
 
