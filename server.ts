@@ -12,7 +12,7 @@ const PORT = Number(process.env.PORT) || 3000;
 const IS_PRODUCTION = process.env.NODE_ENV === 'production';
 
 const BLOCKED_EXACT_OR_PREFIX =
-  /^\/(?:package(?:-lock)?\.json|bun\.lock|tsconfig\.json|vite\.config\..+|eslint\.config\..+|server\.(?:ts|js)|worker\.ts|wrangler\.(?:toml|jsonc?)|firebase-applet-config\.json|firebase-blueprint\.json|firestore\.rules|security_spec\.md|metadata\.json|walkthrough\.md|dev-dist\/.*|skills\/.*|functions\/.*|shared\/.*)$/i;
+  /^\/(?:package(?:-lock)?\.json|bun\.lock|tsconfig(?:\.[^.]+)?\.json|vite\.config\..+|eslint\.config\..+|server\.(?:ts|js)|worker\.ts|wrangler\.(?:toml|jsonc?)|firebase-applet-config\.json|firebase-blueprint\.json|firestore\.rules|security_spec\.md|metadata\.json|walkthrough\.md|README\.md|dev-dist\/.*|skills\/.*|functions\/.*|shared\/.*)$/i;
 
 async function createApp() {
   const app = express();
@@ -24,7 +24,16 @@ async function createApp() {
     res.setHeader('X-Content-Type-Options', 'nosniff');
     res.setHeader('Referrer-Policy', 'strict-origin-when-cross-origin');
     res.setHeader('Cross-Origin-Opener-Policy', 'same-origin-allow-popups');
+    res.setHeader('Cross-Origin-Resource-Policy', 'same-origin');
     res.setHeader('X-Permitted-Cross-Domain-Policies', 'none');
+    res.setHeader('X-Download-Options', 'noopen');
+    res.setHeader('X-DNS-Prefetch-Control', 'off');
+    if (IS_PRODUCTION || req.secure) {
+      res.setHeader(
+        'Strict-Transport-Security',
+        'max-age=31536000; includeSubDomains'
+      );
+    }
 
     const hasPrivateQuery = Boolean(
       req.query.join ||

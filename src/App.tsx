@@ -181,6 +181,7 @@ import {
   sendDeviceNotification,
 } from './lib/licenseAlerts';
 import { copyTextToClipboard } from './lib/whatsappSummary';
+import { onSecurityShieldBlocked } from './lib/securityShield';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { parseJoinCodeOrLink } from './lib/inviteParser';
 import {
@@ -618,6 +619,18 @@ export default function App() {
     },
     [applyAuthPersistence, showToast, stripEmailLinkParams, t]
   );
+
+  // Show a throttled notice when inspect/DevTools shortcuts are blocked
+  useEffect(() => {
+    let lastNoticeAt = 0;
+    return onSecurityShieldBlocked((reason) => {
+      if (reason === 'contextmenu') return;
+      const now = Date.now();
+      if (now - lastNoticeAt < 4000) return;
+      lastNoticeAt = now;
+      showToast('info', t('msgInspectLocked'));
+    });
+  }, [showToast, t]);
 
   // Test Firestore connectivity, finalize OAuth redirect, and detect incoming passwordless email link
   useEffect(() => {

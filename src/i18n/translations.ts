@@ -765,6 +765,7 @@ export const translations = {
     confirmDeleteSavedLicenseMsg: 'هل تريد حذف بيانات وصور رخصة هذا السائق من الأرشيف؟',
     msgSavedLicenseDeleted: 'تم حذف الرخصة من الأرشيف',
     msgClearCardDownloaded: 'تم تنزيل بطاقة الرخصة الواضحة جاهزة للإرسال',
+    msgInspectLocked: 'تم تفعيل حماية الموقع وتعطيل أدوات الفحص',
   },
   en: {
     brandTitle: 'Transport & Fleet Ops',
@@ -1531,6 +1532,7 @@ export const translations = {
     confirmDeleteSavedLicenseMsg: 'Remove this driver license and its saved photos from the archive?',
     msgSavedLicenseDeleted: 'Saved license removed from archive',
     msgClearCardDownloaded: 'Clear PNG license card downloaded and ready to share',
+    msgInspectLocked: 'Site protection is active and inspect tools are disabled',
   },
 } as const;
 
