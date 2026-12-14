@@ -4,6 +4,7 @@ import fs from 'fs';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import { handleExtractLicensePayload } from './shared/licenseOcr';
+import { handleExtractTicketPayload } from './shared/ticketOcr';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
@@ -181,6 +182,36 @@ async function createApp() {
     res.setHeader('Cache-Control', 'no-store');
     res.status(405).json({
       error: 'طريقة الطلب غير مدعومة، استخدم POST لقراءة الرخصة.',
+    });
+  });
+
+  app.post('/api/extract-ticket', async (req: Request, res: Response) => {
+    const clientIp = req.ip || req.socket.remoteAddress || 'unknown';
+    const result = await handleExtractTicketPayload({
+      body: req.body,
+      apiKey: process.env.GEMINI_API_KEY,
+      clientIp,
+    });
+    res.setHeader('Cache-Control', 'no-store');
+    if (result.headers) {
+      for (const [k, v] of Object.entries(result.headers)) {
+        res.setHeader(k, v);
+      }
+    }
+    res.status(result.status).json(result.body);
+  });
+
+  app.options('/api/extract-ticket', (_req: Request, res: Response) => {
+    res.setHeader('Allow', 'POST, OPTIONS');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(204).end();
+  });
+
+  app.all('/api/extract-ticket', (_req: Request, res: Response) => {
+    res.setHeader('Allow', 'POST, OPTIONS');
+    res.setHeader('Cache-Control', 'no-store');
+    res.status(405).json({
+      error: 'طريقة الطلب غير مدعومة، استخدم POST لقراءة ورقة الميزان.',
     });
   });
 

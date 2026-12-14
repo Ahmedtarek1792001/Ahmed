@@ -1,4 +1,5 @@
 import { handleExtractLicensePayload } from './shared/licenseOcr';
+import { handleExtractTicketPayload } from './shared/ticketOcr';
 
 export interface WorkerAssetsBinding {
   fetch(input: RequestInfo | URL, init?: RequestInit): Promise<Response>;
@@ -150,6 +151,61 @@ export default {
       const apiKey = await resolveGeminiApiKey(env);
 
       const result = await handleExtractLicensePayload({
+        body,
+        apiKey,
+        clientIp,
+      });
+
+      return jsonResponse(result.status, result.body, result.headers);
+    }
+
+    if (pathname === '/api/extract-ticket') {
+      if (method === 'OPTIONS') {
+        return emptyResponse(204, {
+          Allow: 'POST, OPTIONS',
+        });
+      }
+
+      if (method !== 'POST') {
+        return jsonResponse(
+          405,
+          { error: 'طريقة الطلب غير مدعومة، استخدم POST لقراءة ورقة الميزان.' },
+          { Allow: 'POST, OPTIONS' }
+        );
+      }
+
+      const contentLengthHeader = request.headers.get('content-length');
+      const contentLength = contentLengthHeader
+        ? Number(contentLengthHeader)
+        : 0;
+
+      if (
+        Number.isFinite(contentLength) &&
+        contentLength > 25 * 1024 * 1024
+      ) {
+        return jsonResponse(413, {
+          error: 'حجم الصورة كبير جداً. يرجى اختيار صورة أصغر أو ضغطها.',
+        });
+      }
+
+      let body: unknown;
+
+      try {
+        body = await request.json();
+      } catch {
+        return jsonResponse(400, {
+          error: 'تنسيق الطلب غير صالح (JSON غير مكتمل أو حجم الصورة كبير جداً).',
+        });
+      }
+
+      const clientIp =
+        request.headers.get('cf-connecting-ip') ||
+        request.headers.get('x-forwarded-for')?.split(',')[0]?.trim() ||
+        'unknown';
+
+      const apiKey = await resolveGeminiApiKey(env);
+
+      const result = await handleExtractTicketPayload({
         body,
         apiKey,
         clientIp,

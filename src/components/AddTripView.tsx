@@ -1,11 +1,19 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Camera,
   Check,
+  CheckCircle2,
   Info,
+  Loader2,
+  RefreshCw,
   RotateCcw,
+  RotateCw,
+  ScanLine,
   Search,
   ShieldAlert,
+  Upload,
+  X,
 } from 'lucide-react';
 import {
   CatalogItem,
@@ -23,6 +31,12 @@ import {
   COMMON_GRAIN_ITEMS,
   normalizeArabicText,
 } from '../lib/cargoClassification';
+import {
+  compressUploadedImage,
+  isSupportedImageFile,
+  rotateImageDataUrl,
+} from '../lib/imageUpload';
+import { findMatchingVehicles } from '../lib/vehicleLookup';
 import { analyzeTripDraft } from '../lib/smartAlerts';
 
 interface AddTripViewProps {
@@ -63,7 +77,15 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
   onClearPreselectedTruck,
   onAddTrip,
 }) => {
-  const t = (k: Parameters<typeof getTranslation>[1]) => getTranslation(lang, k);
+  const t = useCallback(
+    (k: Parameters<typeof getTranslation>[1]) => getTranslation(lang, k),
+    [lang]
+  );
+
+  const ticketFileInputRef = useRef<HTMLInputElement | null>(null);
+  const ticketCameraInputRef = useRef<HTMLInputElement | null>(null);
+  const ticketScanInFlightRef = useRef(false);
+  const ticketCacheRef = useRef<Map<string, Record<string, unknown>>>(new Map());
 
   const [truckSearch, setTruckSearch] = useState('');
   const [truckId, setTruckId] = useState(preselectedTruckId);
@@ -78,6 +100,22 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
   const [points, setPoints] = useState<TripPoints>(1);
   const [autoAppliedDest, setAutoAppliedDest] = useState<string | null>(null);
   const [confirmCriticalBypass, setConfirmCriticalBypass] = useState(false);
+
+  // Weighbridge ticket / bill of lading OCR scanner state
+  const [ticketPreviewUrl, setTicketPreviewUrl] = useState<string | null>(null);
+  const [isScanningTicket, setIsScanningTicket] = useState(false);
+  const [ticketScanError, setTicketScanError] = useState<string | null>(null);
+  const [ticketScanSuccess, setTicketScanSuccess] = useState<string | null>(null);
+  const [ticketCooldownSec, setTicketCooldownSec] = useState(0);
+  const [isDraggingTicket, setIsDraggingTicket] = useState(false);
+
+  useEffect(() => {
+    if (ticketCooldownSec <= 0) return;
+    const timer = window.setInterval(() => {
+      setTicketCooldownSec((prev) => (prev <= 1 ? 0 : prev - 1));
+    }, 1000);
+    return () => window.clearInterval(timer);
+  }, [ticketCooldownSec]);
 
   useEffect(() => {
     if (preselectedTruckId) {
@@ -150,17 +188,327 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
     };
   }, [catalogItems]);
 
-  const handleDestinationChange = (val: string) => {
-    setDestination(val);
-    const norm = normalizeArabicText(val);
-    const matched = norm ? destinationLookup.get(norm) : undefined;
-    if (matched) {
-      setPoints(normalizeTripPoints(matched.defaultPoints));
-      setAutoAppliedDest(matched.name);
-    } else {
-      setAutoAppliedDest(null);
+  const handleDestinationChange = useCallback(
+    (val: string) => {
+      setDestination(val);
+      const norm = normalizeArabicText(val);
+      const matched = norm ? destinationLookup.get(norm) : undefined;
+      if (matched) {
+        setPoints(normalizeTripPoints(matched.defaultPoints));
+        setAutoAppliedDest(matched.name);
+      } else {
+        setAutoAppliedDest(null);
+      }
+    },
+    [destinationLookup]
+  );
+
+  const matchCatalogName = useCallback(
+    (rawVal: string, candidates: string[]): string => {
+      const clean = rawVal.trim();
+      const norm = normalizeArabicText(clean);
+      if (!norm) return clean;
+      const exact = candidates.find((c) => normalizeArabicText(c) === norm);
+      if (exact) return exact;
+      if (norm.length >= 3) {
+        const fuzzy = candidates.find((c) => {
+          const cNorm = normalizeArabicText(c);
+          return cNorm.length >= 3 && (cNorm.includes(norm) || norm.includes(cNorm));
+        });
+        if (fuzzy) return fuzzy;
+      }
+      return clean;
+    },
+    []
+  );
+
+  const applyExtractedTicket = useCallback(
+    (extracted: {
+      vehiclePlate?: string;
+      trailerPlate?: string;
+      driverName?: string;
+      vesselName?: string;
+      item?: string;
+      berth?: string;
+      destination?: string;
+      tons?: number;
+      date?: string;
+      shift?: 'morning' | 'night' | '';
+      ticketNumber?: string;
+    }) => {
+      const summaryParts: string[] = [];
+      if (extracted.ticketNumber) {
+        summaryParts.push(
+          lang === 'ar'
+            ? `تذكرة #${extracted.ticketNumber}`
+            : `Ticket #${extracted.ticketNumber}`
+        );
+      }
+
+      // Match vehicle against fleet (by vehiclePlate, trailerPlate, or code)
+      const plateQuery = extracted.vehiclePlate?.trim() || '';
+      const trailerQuery = extracted.trailerPlate?.trim() || '';
+      let matchedVehicle: Vehicle | undefined;
+      if (plateQuery) {
+        matchedVehicle = findMatchingVehicles(plateQuery, vehicles)[0];
+      }
+      if (!matchedVehicle && trailerQuery) {
+        matchedVehicle = findMatchingVehicles(trailerQuery, vehicles)[0];
+      }
+
+      if (matchedVehicle) {
+        setTruckSearch(matchedVehicle.code);
+        if (matchedVehicle.status === 'available') {
+          setTruckId(matchedVehicle.id);
+        } else {
+          setTruckId('');
+        }
+        summaryParts.push(
+          lang === 'ar'
+            ? `سيارة ${matchedVehicle.code}`
+            : `Truck ${matchedVehicle.code}`
+        );
+      } else if (plateQuery) {
+        setTruckSearch(plateQuery);
+        setTruckId('');
+        summaryParts.push(plateQuery);
+      }
+
+      if (extracted.driverName?.trim()) {
+        setDriverName(extracted.driverName.trim());
+      }
+      if (extracted.vesselName?.trim()) {
+        const matchedVessel = matchCatalogName(
+          extracted.vesselName,
+          vesselSuggestions
+        );
+        setCargo(matchedVessel);
+      }
+      if (extracted.item?.trim()) {
+        const matchedItem = matchCatalogName(extracted.item, itemSuggestions);
+        setItem(matchedItem);
+        summaryParts.push(matchedItem);
+      }
+      if (extracted.berth?.trim()) {
+        const matchedBerth = matchCatalogName(extracted.berth, berthSuggestions);
+        setBerth(matchedBerth);
+      }
+      if (extracted.destination?.trim()) {
+        const matchedDest = matchCatalogName(
+          extracted.destination,
+          destinationEntries.map((d) => d.name)
+        );
+        handleDestinationChange(matchedDest);
+      }
+      if (typeof extracted.tons === 'number' && extracted.tons > 0) {
+        setTons(String(extracted.tons));
+        summaryParts.push(
+          lang === 'ar'
+            ? `صافي ${extracted.tons} طن`
+            : `Net ${extracted.tons}t`
+        );
+      }
+      if (extracted.date && /^\d{4}-\d{2}-\d{2}$/.test(extracted.date)) {
+        setTripDate(extracted.date);
+      }
+      if (extracted.shift === 'morning' || extracted.shift === 'night') {
+        setShift(extracted.shift);
+      }
+
+      if (summaryParts.length > 0) {
+        setTicketScanSuccess(
+          lang === 'ar'
+            ? `تمت القراءة: ${summaryParts.join(' · ')}`
+            : `Scanned: ${summaryParts.join(' · ')}`
+        );
+      } else {
+        setTicketScanSuccess(
+          lang === 'ar'
+            ? 'تمت قراءة البيانات المتاحة وتعبئتها في النموذج.'
+            : 'Available ticket fields extracted into the form.'
+        );
+      }
+    },
+    [
+      berthSuggestions,
+      destinationEntries,
+      handleDestinationChange,
+      itemSuggestions,
+      lang,
+      matchCatalogName,
+      vehicles,
+      vesselSuggestions,
+    ]
+  );
+
+  const scanTicketDataUrl = useCallback(
+    async (dataUrl: string, forceRefresh = false) => {
+      if (ticketScanInFlightRef.current) return;
+
+      const cacheKey = `${dataUrl.length}:${dataUrl.slice(0, 48)}:${dataUrl.slice(-48)}`;
+      if (!forceRefresh) {
+        const cached = ticketCacheRef.current.get(cacheKey);
+        if (cached) {
+          setTicketScanError(null);
+          applyExtractedTicket(cached);
+          return;
+        }
+      }
+
+      if (ticketCooldownSec > 0) {
+        setTicketScanError(
+          lang === 'ar'
+            ? `يرجى الانتظار ${ticketCooldownSec} ثانية قبل إعادة القراءة.`
+            : `Please wait ${ticketCooldownSec}s before re-scanning.`
+        );
+        return;
+      }
+
+      ticketScanInFlightRef.current = true;
+      setIsScanningTicket(true);
+      setTicketScanError(null);
+      setTicketScanSuccess(null);
+
+      const controller = new AbortController();
+      const timeoutId = window.setTimeout(() => controller.abort(), 45_000);
+
+      try {
+        const res = await fetch('/api/extract-ticket', {
+          method: 'POST',
+          cache: 'no-store',
+          signal: controller.signal,
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({
+            forceRefresh,
+            image: { dataUrl },
+          }),
+        });
+
+        const rawText = await res.text();
+        let data: {
+          vehiclePlate?: string;
+          trailerPlate?: string;
+          driverName?: string;
+          vesselName?: string;
+          item?: string;
+          berth?: string;
+          destination?: string;
+          tons?: number;
+          date?: string;
+          shift?: 'morning' | 'night' | '';
+          ticketNumber?: string;
+          retryAfterSec?: number;
+          error?: string;
+        } = {};
+        try {
+          data = JSON.parse(rawText);
+        } catch {
+          data = {};
+        }
+
+        if (!res.ok) {
+          if (res.status === 429) {
+            const waitSec =
+              typeof data.retryAfterSec === 'number' && data.retryAfterSec > 0
+                ? data.retryAfterSec
+                : 15;
+            setTicketCooldownSec(waitSec);
+          }
+          throw new Error(
+            data.error ||
+              (res.status === 413
+                ? 'حجم الصورة كبير جداً، يرجى اختيار صورة أصغر.'
+                : `${t('ticketScanFailed')} (HTTP ${res.status})`)
+          );
+        }
+
+        const hasUsefulData = Boolean(
+          data.vehiclePlate ||
+            data.trailerPlate ||
+            (typeof data.tons === 'number' && data.tons > 0) ||
+            data.vesselName ||
+            data.destination ||
+            data.driverName ||
+            data.item
+        );
+
+        if (!hasUsefulData) {
+          setTicketScanError(t('ticketScanNoData'));
+          return;
+        }
+
+        ticketCacheRef.current.set(cacheKey, data);
+        applyExtractedTicket(data);
+      } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') {
+          setTicketScanError(t('ticketScanTimeout'));
+        } else {
+          setTicketScanError(
+            err instanceof Error ? err.message : t('ticketScanFailed')
+          );
+        }
+      } finally {
+        window.clearTimeout(timeoutId);
+        ticketScanInFlightRef.current = false;
+        setIsScanningTicket(false);
+      }
+    },
+    [applyExtractedTicket, lang, t, ticketCooldownSec]
+  );
+
+  const handleTicketFile = useCallback(
+    async (file: File | null | undefined) => {
+      if (!file) return;
+      if (!isSupportedImageFile(file)) {
+        setTicketScanError(
+          lang === 'ar'
+            ? 'يرجى اختيار ملف صورة صالح (JPG / PNG / WEBP).'
+            : 'Please select a valid image file (JPG / PNG / WEBP).'
+        );
+        return;
+      }
+      try {
+        setTicketScanError(null);
+        setTicketScanSuccess(null);
+        const compressed = await compressUploadedImage(file);
+        setTicketPreviewUrl(compressed);
+        void scanTicketDataUrl(compressed, false);
+      } catch {
+        setTicketScanError(t('ticketScanFailed'));
+      }
+    },
+    [lang, scanTicketDataUrl, t]
+  );
+
+  const handleRotateTicket = async () => {
+    if (!ticketPreviewUrl || isScanningTicket) return;
+    try {
+      const rotated = await rotateImageDataUrl(ticketPreviewUrl, 90);
+      setTicketPreviewUrl(rotated);
+      void scanTicketDataUrl(rotated, true);
+    } catch {
+      setTicketScanError(t('ticketScanFailed'));
     }
   };
+
+  useEffect(() => {
+    const onPaste = (e: ClipboardEvent) => {
+      const items = e.clipboardData?.items;
+      if (!items) return;
+      for (const clipItem of Array.from(items)) {
+        if (clipItem.kind === 'file' && clipItem.type.startsWith('image/')) {
+          const blob = clipItem.getAsFile();
+          if (blob) {
+            e.preventDefault();
+            void handleTicketFile(blob);
+            return;
+          }
+        }
+      }
+    };
+    window.addEventListener('paste', onPaste);
+    return () => window.removeEventListener('paste', onPaste);
+  }, [handleTicketFile]);
 
   const availableVehicles = useMemo(
     () => vehicles.filter((v) => v.status === 'available'),
@@ -266,6 +614,9 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
     setAutoAppliedDest(null);
     setTripDate(todayDate);
     setConfirmCriticalBypass(false);
+    setTicketPreviewUrl(null);
+    setTicketScanError(null);
+    setTicketScanSuccess(null);
   };
 
   const handleSubmit = (e: React.FormEvent) => {
@@ -299,6 +650,9 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
       setTruckSearch('');
       setTruckId('');
       setConfirmCriticalBypass(false);
+      setTicketPreviewUrl(null);
+      setTicketScanError(null);
+      setTicketScanSuccess(null);
     }
   };
 
@@ -315,6 +669,153 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
         </div>
 
         <form onSubmit={handleSubmit} className="mt-6 space-y-6">
+          {/* Weighbridge Ticket / Bill of Lading Camera & Upload OCR Scanner */}
+          <div
+            onDragOver={(e) => {
+              e.preventDefault();
+              setIsDraggingTicket(true);
+            }}
+            onDragLeave={() => setIsDraggingTicket(false)}
+            onDrop={(e) => {
+              e.preventDefault();
+              setIsDraggingTicket(false);
+              const file = e.dataTransfer.files?.[0];
+              void handleTicketFile(file);
+            }}
+            className={`rounded-2xl border p-4 transition-colors ${
+              isDraggingTicket
+                ? 'border-blue-500 bg-blue-50/70 dark:border-blue-500 dark:bg-blue-950/35'
+                : 'border-dashed border-emerald-300/80 bg-emerald-50/35 dark:border-emerald-800/70 dark:bg-emerald-950/15'
+            }`}
+          >
+            <input
+              ref={ticketCameraInputRef}
+              type="file"
+              accept="image/*"
+              capture="environment"
+              className="hidden"
+              onChange={(e) => {
+                void handleTicketFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+            <input
+              ref={ticketFileInputRef}
+              type="file"
+              accept="image/*,.heic,.heif"
+              className="hidden"
+              onChange={(e) => {
+                void handleTicketFile(e.target.files?.[0]);
+                e.target.value = '';
+              }}
+            />
+
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+              <div className="flex items-start gap-3 min-w-0">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-emerald-600 text-white shadow-xs">
+                  <ScanLine className="h-5 w-5" />
+                </div>
+                <div className="min-w-0">
+                  <h3 className="text-xs font-extrabold text-slate-900 dark:text-white">
+                    {t('ticketScanTitle')}
+                  </h3>
+                  <p className="mt-0.5 text-[11.5px] leading-relaxed text-slate-600 dark:text-slate-300">
+                    {t('ticketScanSubtitle')}
+                  </p>
+                </div>
+              </div>
+
+              <div className="flex flex-wrap items-center gap-2 shrink-0">
+                <button
+                  type="button"
+                  disabled={isScanningTicket}
+                  onClick={() => ticketCameraInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3.5 py-2 text-xs font-bold text-white shadow-xs transition-colors hover:bg-emerald-700 disabled:opacity-60 whitespace-nowrap"
+                >
+                  <Camera className="h-3.5 w-3.5" />
+                  <span>{t('ticketScanCameraBtn')}</span>
+                </button>
+                <button
+                  type="button"
+                  disabled={isScanningTicket}
+                  onClick={() => ticketFileInputRef.current?.click()}
+                  className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3.5 py-2 text-xs font-bold text-slate-700 shadow-2xs transition-colors hover:bg-slate-50 disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800 whitespace-nowrap"
+                >
+                  <Upload className="h-3.5 w-3.5" />
+                  <span>{t('ticketScanUploadBtn')}</span>
+                </button>
+              </div>
+            </div>
+
+            {ticketPreviewUrl && (
+              <div className="mt-3 flex flex-wrap items-center gap-3 rounded-xl border border-slate-200/80 bg-white/85 p-2.5 dark:border-slate-800 dark:bg-slate-900/75">
+                <img
+                  src={ticketPreviewUrl}
+                  alt={t('ticketScanTitle')}
+                  className="h-16 w-20 rounded-lg border border-slate-200 object-cover dark:border-slate-700"
+                />
+                <div className="flex flex-wrap items-center gap-2">
+                  <button
+                    type="button"
+                    disabled={isScanningTicket}
+                    onClick={() => void handleRotateTicket()}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 bg-slate-50 px-2.5 py-1.5 text-[11px] font-bold text-slate-700 transition-colors hover:bg-slate-100 disabled:opacity-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200"
+                  >
+                    <RotateCw className="h-3 w-3" />
+                    <span>{t('ticketScanRotateBtn')}</span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isScanningTicket || ticketCooldownSec > 0}
+                    onClick={() => void scanTicketDataUrl(ticketPreviewUrl, true)}
+                    className="inline-flex items-center gap-1 rounded-lg border border-blue-200 bg-blue-50 px-2.5 py-1.5 text-[11px] font-bold text-blue-700 transition-colors hover:bg-blue-100 disabled:opacity-50 dark:border-blue-800/80 dark:bg-blue-950/60 dark:text-blue-300"
+                  >
+                    <RefreshCw className="h-3 w-3" />
+                    <span>
+                      {ticketCooldownSec > 0
+                        ? `${t('ticketScanRescanBtn')} (${ticketCooldownSec}s)`
+                        : t('ticketScanRescanBtn')}
+                    </span>
+                  </button>
+                  <button
+                    type="button"
+                    disabled={isScanningTicket}
+                    onClick={() => {
+                      setTicketPreviewUrl(null);
+                      setTicketScanError(null);
+                      setTicketScanSuccess(null);
+                    }}
+                    className="inline-flex items-center gap-1 rounded-lg border border-slate-200 px-2.5 py-1.5 text-[11px] font-semibold text-slate-500 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:border-slate-700 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-400"
+                  >
+                    <X className="h-3 w-3" />
+                    <span>{t('ticketScanClearBtn')}</span>
+                  </button>
+                </div>
+              </div>
+            )}
+
+            {isScanningTicket && (
+              <div className="mt-3 flex items-center gap-2 rounded-xl bg-blue-50 px-3 py-2 text-xs font-bold text-blue-800 dark:bg-blue-950/50 dark:text-blue-200">
+                <Loader2 className="h-4 w-4 animate-spin shrink-0" />
+                <span>{t('ticketScanInProgress')}</span>
+              </div>
+            )}
+
+            {ticketScanSuccess && !isScanningTicket && (
+              <div className="mt-3 flex items-center gap-2 rounded-xl bg-emerald-50 px-3 py-2 text-xs font-bold text-emerald-800 dark:bg-emerald-950/50 dark:text-emerald-200">
+                <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                <span>{ticketScanSuccess}</span>
+              </div>
+            )}
+
+            {ticketScanError && !isScanningTicket && (
+              <div className="mt-3 flex items-center gap-2 rounded-xl bg-rose-50 px-3 py-2 text-xs font-bold text-rose-800 dark:bg-rose-950/50 dark:text-rose-200">
+                <AlertTriangle className="h-4 w-4 shrink-0 text-rose-600 dark:text-rose-400" />
+                <span>{ticketScanError}</span>
+              </div>
+            )}
+          </div>
+
           {/* Vehicle Selector */}
           <div className="space-y-2.5 rounded-2xl border border-slate-200/80 bg-slate-50/70 p-4.5 dark:border-slate-800 dark:bg-slate-800/35">
             <div className="flex items-center justify-between">
