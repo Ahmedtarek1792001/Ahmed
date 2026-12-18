@@ -4792,9 +4792,12 @@ export default function App() {
   const isMaintenanceBlocked =
     previewMaintenance || (authReady && maintenanceConfig.enabled && !isOwnerEmail);
 
-  const isPublicDeveloperActive = !isMaintenanceBlocked && isAboutDeveloperVisible;
-  const isIndexableRoute = isPublicDeveloperActive;
+const isPublicDeveloperActive = !isMaintenanceBlocked && isAboutDeveloperVisible;
 
+const isIndexableRoute =
+  !isMaintenanceBlocked &&
+  (currentPath === '/' || isPublicDeveloperActive);
+  
   // Dynamic SEO, OpenGraph, Twitter, and Schema.org JSON-LD metadata across all pages
   useEffect(() => {
     const origin = window.location.origin;
