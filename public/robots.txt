@@ -1,17 +1,4 @@
 User-agent: *
-Allow: /about-developer
-Allow: /og-cover.jpg
-Allow: /assets/
-Allow: /src/assets/
-Disallow: /$
-Disallow: /login
-Disallow: /api/
-Disallow: /*?*join=
-Disallow: /*?*preview=
-Disallow: /*?*mode=
-Disallow: /*?*oobCode=
-Disallow: /*?*apiKey=
-Disallow: /*?*continueUrl=
+Allow: /
 
 Sitemap: https://byahmedtarek.online/sitemap.xml
-
