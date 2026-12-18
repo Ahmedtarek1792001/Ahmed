@@ -21,6 +21,7 @@ import {
   CalendarRange,
   ChevronLeft,
   ChevronRight,
+  ClipboardList,
   Cloud,
   CloudOff,
   Eye,
@@ -44,14 +45,21 @@ import {
   CatalogCategory,
   CatalogItem,
   ConfirmDialogState,
+  DailyDistributionLedger,
+  DistributionGroup,
+  DistributionHistoryEntry,
+  DistributionItem,
+  DistributionStatus,
   Driver,
   DriverAuthorization,
+  FleetClient,
   InternalStorageRecord,
   Language,
   normalizeTripPoints,
   PageId,
   SavedDriverLicense,
   ShiftType,
+  ShiftVehicleState,
   ToastMessage,
   Trip,
   TripPoints,
@@ -85,9 +93,15 @@ import {
   BlockedUser,
   blockUserFromWorkspace,
   BrandingConfig,
+  changeDistributionItemStatusBatch,
   clearTripsByIdsBatch,
+  copyPreviousDayDistributionsBatch,
   createAuthorizationDoc,
   createCatalogItemDoc,
+  createClientDoc,
+  createDailyLedgerDoc,
+  createDistributionGroupDoc,
+  createDistributionItemWithHistoryBatch,
   createInternalStorageDoc,
   createJoinRequest,
   createSavedLicenseDoc,
@@ -98,6 +112,9 @@ import {
   DEFAULT_BRANDING_CONFIG,
   deleteAuthorizationDoc,
   deleteCatalogItemDoc,
+  deleteClientDoc,
+  deleteDistributionGroupBundle,
+  deleteDistributionItemDoc,
   deleteInternalStorageDoc,
   deleteJoinRequest,
   deleteSavedLicenseDoc,
@@ -108,10 +125,12 @@ import {
   deleteWorkspaceMemberProfile,
   ensureUserWorkspace,
   importBackupBatch,
+  importClientsBatch,
   JoinRequest,
   listUserWorkspaces,
   MaintenanceConfig,
   rejectJoinRequest,
+  reorderDistributionItemsBatch,
   restoreCatalogItemsBatch,
   restoreVehiclesBatch,
   revokeVisitorPass,
@@ -131,6 +150,10 @@ import {
   unifyCatalogNameBatch,
   updateAuthorizationDoc,
   updateCatalogItemDoc,
+  updateClientDoc,
+  updateDailyLedgerDoc,
+  updateDistributionGroupDoc,
+  updateDistributionItemDoc,
   updateInternalStorageDoc,
   updateSavedLicenseDoc,
   updateTripDoc,
@@ -138,6 +161,7 @@ import {
   updateWeeklyTripDoc,
   updateWorkspaceMembersBatch,
   updateWorkspaceName,
+  upsertShiftVehicleStateDoc,
   upsertWorkspaceMemberProfile,
   verifyVisitorLogin,
   VisitorPassRecord,
@@ -185,6 +209,8 @@ import {
 } from './lib/whatsappSummary';
 import { onSecurityShieldBlocked } from './lib/securityShield';
 import { SmartAlertsBell } from './components/SmartAlertsBell';
+import { ClientsView } from './components/ClientsView';
+import { DailyDistributionView } from './components/DailyDistributionView';
 import {
   addOneMonthIso,
   buildSmartAlerts,
@@ -194,6 +220,7 @@ import {
   hasCopiedWhatsAppForDate,
   markWhatsAppCopiedForDate,
   readDismissedSmartAlerts,
+  readShiftDelayThresholdHours,
 } from './lib/smartAlerts';
 import { usePWAInstall } from './hooks/usePWAInstall';
 import { parseJoinCodeOrLink } from './lib/inviteParser';
@@ -278,6 +305,24 @@ export default function App() {
 
   const [activePage, setActivePage] = useState<PageId>('dashboard');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem('mada_sidebar_collapsed') === '1';
+    } catch {
+      return false;
+    }
+  });
+  const toggleSidebarCollapsed = useCallback(() => {
+    setSidebarCollapsed((prev) => {
+      const next = !prev;
+      try {
+        localStorage.setItem('mada_sidebar_collapsed', next ? '1' : '0');
+      } catch {
+        // ignore storage errors
+      }
+      return next;
+    });
+  }, []);
 
   const [vehicles, setVehicles] = useState<Vehicle[]>([]);
   const [drivers, setDrivers] = useState<Driver[]>([]);
@@ -291,6 +336,22 @@ export default function App() {
     []
   );
   const [savedLicenses, setSavedLicenses] = useState<SavedDriverLicense[]>([]);
+  const [shiftStates, setShiftStates] = useState<ShiftVehicleState[]>([]);
+  const [clients, setClients] = useState<FleetClient[]>([]);
+  const [dailyLedgers, setDailyLedgers] = useState<DailyDistributionLedger[]>(
+    []
+  );
+  const [distributionGroups, setDistributionGroups] = useState<
+    DistributionGroup[]
+  >([]);
+  const [distributionItems, setDistributionItems] = useState<
+    DistributionItem[]
+  >([]);
+  const [distributionHistory, setDistributionHistory] = useState<
+    DistributionHistoryEntry[]
+  >([]);
+  const [shiftDelayThresholdHours] =
+    useState<number>(() => readShiftDelayThresholdHours());
 
   const [todayDate, setTodayDate] = useState<string>(() =>
     getLocalDateString()
@@ -546,6 +607,11 @@ export default function App() {
     );
   }, [savedLicenses, canUseLocalStorage]);
 
+  useEffect(() => {
+    if (!canUseLocalStorage) return;
+    localStorage.setItem('shift_states_v1', JSON.stringify(shiftStates));
+  }, [shiftStates, canUseLocalStorage]);
+
   const showToast = useCallback(
     (type: ToastMessage['type'], message: string) => {
       const id = generateId();
@@ -791,6 +857,7 @@ export default function App() {
               localStorage.removeItem('catalog_items');
               localStorage.removeItem('driver_authorizations');
               localStorage.removeItem('saved_driver_licenses');
+              localStorage.removeItem('shift_states_v1');
               setVehicles([]);
               setDrivers([]);
               setTrips([]);
@@ -799,6 +866,12 @@ export default function App() {
               setCatalogItems([]);
               setAuthorizations([]);
               setSavedLicenses([]);
+              setShiftStates([]);
+              setClients([]);
+              setDailyLedgers([]);
+              setDistributionGroups([]);
+              setDistributionItems([]);
+              setDistributionHistory([]);
               setActiveWorkspace(null);
             }
           }
@@ -833,6 +906,7 @@ export default function App() {
             localStorage.removeItem('catalog_items');
             localStorage.removeItem('driver_authorizations');
             localStorage.removeItem('saved_driver_licenses');
+            localStorage.removeItem('shift_states_v1');
             localStorage.removeItem('active_workspace_id');
             setVehicles([]);
             setDrivers([]);
@@ -842,6 +916,12 @@ export default function App() {
             setCatalogItems([]);
             setAuthorizations([]);
             setSavedLicenses([]);
+            setShiftStates([]);
+            setClients([]);
+            setDailyLedgers([]);
+            setDistributionGroups([]);
+            setDistributionItems([]);
+            setDistributionHistory([]);
             setWorkspaces(allWs);
             setActiveWorkspace(null);
             setPendingInvite(invite);
@@ -863,6 +943,7 @@ export default function App() {
             localStorage.removeItem('catalog_items');
             localStorage.removeItem('driver_authorizations');
             localStorage.removeItem('saved_driver_licenses');
+            localStorage.removeItem('shift_states_v1');
             localStorage.removeItem('active_workspace_id');
             setVehicles([]);
             setDrivers([]);
@@ -872,6 +953,12 @@ export default function App() {
             setCatalogItems([]);
             setAuthorizations([]);
             setSavedLicenses([]);
+            setShiftStates([]);
+            setClients([]);
+            setDailyLedgers([]);
+            setDistributionGroups([]);
+            setDistributionItems([]);
+            setDistributionHistory([]);
             setWorkspaces([]);
             setActiveWorkspace(null);
           }
@@ -915,6 +1002,18 @@ export default function App() {
             setSavedLicenses((prev) =>
               prev.length > 0 ? prev : loadInitialSavedLicenses()
             );
+            setShiftStates((prev) => {
+              if (prev.length > 0) return prev;
+              try {
+                const raw = localStorage.getItem('shift_states_v1');
+                const parsed = raw ? JSON.parse(raw) : [];
+                return Array.isArray(parsed)
+                  ? (parsed as ShiftVehicleState[])
+                  : [];
+              } catch {
+                return [];
+              }
+            });
           }
           showToast('error', t('errCloudConnection'));
         }
@@ -953,6 +1052,7 @@ export default function App() {
       localStorage.removeItem('catalog_items');
       localStorage.removeItem('driver_authorizations');
       localStorage.removeItem('saved_driver_licenses');
+      localStorage.removeItem('shift_states_v1');
       localStorage.removeItem('active_workspace_id');
       setVehicles([]);
       setDrivers([]);
@@ -962,6 +1062,12 @@ export default function App() {
       setCatalogItems([]);
       setAuthorizations([]);
       setSavedLicenses([]);
+      setShiftStates([]);
+      setClients([]);
+      setDailyLedgers([]);
+      setDistributionGroups([]);
+      setDistributionItems([]);
+      setDistributionHistory([]);
       setWorkspaces([]);
       setActiveWorkspace(null);
       setPendingInvite(invite);
@@ -994,7 +1100,13 @@ export default function App() {
         setCloudCatalogLoadedWsId(wsIdForListener);
       },
       (cloudAuthorizations) => setAuthorizations(cloudAuthorizations),
-      (cloudSavedLicenses) => setSavedLicenses(cloudSavedLicenses)
+      (cloudSavedLicenses) => setSavedLicenses(cloudSavedLicenses),
+      (cloudShiftStates) => setShiftStates(cloudShiftStates),
+      (cloudClients) => setClients(cloudClients),
+      (cloudLedgers) => setDailyLedgers(cloudLedgers),
+      (cloudGroups) => setDistributionGroups(cloudGroups),
+      (cloudItems) => setDistributionItems(cloudItems),
+      (cloudHistory) => setDistributionHistory(cloudHistory)
     );
     return () => unsub();
   }, [user, activeWorkspace?.id, Boolean(visitorSession)]);
@@ -1180,6 +1292,7 @@ export default function App() {
       localStorage.removeItem('catalog_items');
       localStorage.removeItem('driver_authorizations');
       localStorage.removeItem('saved_driver_licenses');
+      localStorage.removeItem('shift_states_v1');
       setVehicles([]);
       setDrivers([]);
       setTrips([]);
@@ -1188,6 +1301,12 @@ export default function App() {
       setCatalogItems([]);
       setAuthorizations([]);
       setSavedLicenses([]);
+      setShiftStates([]);
+      setClients([]);
+      setDailyLedgers([]);
+      setDistributionGroups([]);
+      setDistributionItems([]);
+      setDistributionHistory([]);
       setWorkspaces([]);
       setActiveWorkspace(null);
       setPendingInvite(null);
@@ -1270,6 +1389,7 @@ export default function App() {
                 localStorage.removeItem('catalog_items');
                 localStorage.removeItem('driver_authorizations');
                 localStorage.removeItem('saved_driver_licenses');
+                localStorage.removeItem('shift_states_v1');
                 setVehicles([]);
                 setDrivers([]);
                 setTrips([]);
@@ -1278,6 +1398,7 @@ export default function App() {
                 setCatalogItems([]);
                 setAuthorizations([]);
                 setSavedLicenses([]);
+                setShiftStates([]);
                 setWorkspaces([]);
                 setActiveWorkspace(null);
                 setPendingInvite(null);
@@ -1471,6 +1592,7 @@ export default function App() {
       localStorage.removeItem('catalog_items');
       localStorage.removeItem('driver_authorizations');
       localStorage.removeItem('saved_driver_licenses');
+      localStorage.removeItem('shift_states_v1');
       localStorage.removeItem('active_workspace_id');
 
       if (reason === 'inactivity') {
@@ -1496,6 +1618,12 @@ export default function App() {
       setCatalogItems([]);
       setAuthorizations([]);
       setSavedLicenses([]);
+      setShiftStates([]);
+      setClients([]);
+      setDailyLedgers([]);
+      setDistributionGroups([]);
+      setDistributionItems([]);
+      setDistributionHistory([]);
       setActivePage('dashboard');
       setMobileMenuOpen(false);
       setAuthGateLocked(true);
@@ -1550,7 +1678,13 @@ export default function App() {
         weeklyTrips,
         catalogItems,
         authorizations,
-        savedLicenses
+        savedLicenses,
+        shiftStates,
+        clients,
+        dailyLedgers,
+        distributionGroups,
+        distributionItems,
+        distributionHistory
       );
       showToast('success', t('msgTeamUpdated'));
     } catch {
@@ -1578,7 +1712,13 @@ export default function App() {
         weeklyTrips,
         catalogItems,
         authorizations,
-        savedLicenses
+        savedLicenses,
+        shiftStates,
+        clients,
+        dailyLedgers,
+        distributionGroups,
+        distributionItems,
+        distributionHistory
       );
       await deleteWorkspaceMemberProfile(activeWorkspace.id, memberUid).catch(
         () => {}
@@ -1629,7 +1769,13 @@ export default function App() {
           weeklyTrips,
           catalogItems,
           authorizations,
-          savedLicenses
+          savedLicenses,
+          shiftStates,
+          clients,
+          dailyLedgers,
+          distributionGroups,
+          distributionItems,
+          distributionHistory
         );
       }
       await upsertWorkspaceMemberProfile(
@@ -1719,6 +1865,7 @@ export default function App() {
     localStorage.removeItem('catalog_items');
     localStorage.removeItem('driver_authorizations');
     localStorage.removeItem('saved_driver_licenses');
+    localStorage.removeItem('shift_states_v1');
     setVehicles([]);
     setDrivers([]);
     setTrips([]);
@@ -1727,6 +1874,12 @@ export default function App() {
     setCatalogItems([]);
     setAuthorizations([]);
     setSavedLicenses([]);
+    setShiftStates([]);
+    setClients([]);
+    setDailyLedgers([]);
+    setDistributionGroups([]);
+    setDistributionItems([]);
+    setDistributionHistory([]);
     setWorkspaces([]);
     setActiveWorkspace(null);
     setPendingInvite(null);
@@ -1919,6 +2072,12 @@ export default function App() {
     setCatalogItems([]);
     setAuthorizations([]);
     setSavedLicenses([]);
+    setShiftStates([]);
+    setClients([]);
+    setDailyLedgers([]);
+    setDistributionGroups([]);
+    setDistributionItems([]);
+    setDistributionHistory([]);
     setActivePage('dashboard');
     setMobileMenuOpen(false);
     setCloudModalOpen(false);
@@ -2246,6 +2405,41 @@ export default function App() {
     } else {
       setTrips((prev) => [...prev, newTrip]);
     }
+
+    const existingShiftState = shiftStates.find(
+      (s) => s.vehicleId === vehicle.id || s.id === vehicle.id
+    );
+    const resetShiftState: ShiftVehicleState = {
+      id: vehicle.id,
+      vehicleId: vehicle.id,
+      stage: 'yard',
+      driverName: cleanDriver || existingShiftState?.driverName || '',
+      cargo: input.cargo.trim() || existingShiftState?.cargo || '',
+      item: input.item.trim() || existingShiftState?.item || '',
+      berth: input.berth.trim() || existingShiftState?.berth || '',
+      destination:
+        input.destination.trim() || existingShiftState?.destination || '',
+      shift: input.shift,
+      stageStartedAtMs: Date.now(),
+      nextAssignment: existingShiftState?.nextAssignment ?? '',
+      notes: existingShiftState?.notes ?? '',
+      updatedByName: (user?.displayName || user?.email || '').trim().slice(0, 80),
+    };
+    if (isCloudActive && activeWorkspace && user) {
+      void upsertShiftVehicleStateDoc(
+        activeWorkspace,
+        resetShiftState,
+        Boolean(existingShiftState)
+      ).catch(notifySyncError);
+    } else {
+      setShiftStates((prev) => {
+        const filtered = prev.filter(
+          (s) => s.vehicleId !== vehicle.id && s.id !== vehicle.id
+        );
+        return [resetShiftState, ...filtered];
+      });
+    }
+
     showToast('success', t('msgTripSaved'));
     return true;
   };
@@ -2346,6 +2540,874 @@ export default function App() {
     }
     setPreselectedTruckId(vehicleId);
     setActivePage('trips');
+  };
+
+  // Clients & Daily Fleet Distribution handlers
+  const actorDisplayName = (
+    user?.displayName ||
+    user?.email ||
+    'Supervisor'
+  )
+    .trim()
+    .slice(0, 80);
+
+  const handleAddClient = (input: { name: string; notes?: string }): boolean => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return false;
+    }
+    const cleanName = input.name.trim();
+    if (!cleanName) {
+      showToast('error', t('errEnterClientName'));
+      return false;
+    }
+    const norm = normalizeArabicText(cleanName);
+    if (clients.some((c) => normalizeArabicText(c.name) === norm)) {
+      showToast('error', t('errDuplicateClientName'));
+      return false;
+    }
+    const newClient: FleetClient = {
+      id: generateId(),
+      name: cleanName,
+      notes: (input.notes ?? '').trim(),
+      createdByName: actorDisplayName,
+      updatedByName: actorDisplayName,
+      createdAtMs: Date.now(),
+      updatedAtMs: Date.now(),
+    };
+    if (isCloudActive && activeWorkspace && user) {
+      void createClientDoc(
+        activeWorkspace,
+        user.uid,
+        actorDisplayName,
+        newClient
+      ).catch(notifySyncError);
+    } else {
+      setClients((prev) =>
+        [...prev, newClient].sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+      );
+    }
+    showToast('success', t('msgClientAdded'));
+    return true;
+  };
+
+  const handleImportTripClients = (rawNames: string[]): number => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return 0;
+    }
+    const existingNorms = new Set(
+      clients.map((c) => normalizeArabicText(c.name))
+    );
+    const toCreate: FleetClient[] = [];
+    const now = Date.now();
+    for (const raw of rawNames) {
+      const clean = raw.trim();
+      const norm = normalizeArabicText(clean);
+      if (!clean || !norm || existingNorms.has(norm)) continue;
+      existingNorms.add(norm);
+      toCreate.push({
+        id: generateId(),
+        name: clean,
+        notes: '',
+        createdByName: actorDisplayName,
+        updatedByName: actorDisplayName,
+        createdAtMs: now,
+        updatedAtMs: now,
+      });
+    }
+    if (toCreate.length === 0) {
+      showToast('info', t('msgNoNewTripClients'));
+      return 0;
+    }
+    if (isCloudActive && activeWorkspace && user) {
+      void importClientsBatch(
+        activeWorkspace,
+        user.uid,
+        actorDisplayName,
+        toCreate
+      ).catch(notifySyncError);
+    } else {
+      setClients((prev) =>
+        [...prev, ...toCreate].sort((a, b) => a.name.localeCompare(b.name, 'ar'))
+      );
+    }
+    showToast(
+      'success',
+      `${t('msgClientsImported')} (${toCreate.length})`
+    );
+    return toCreate.length;
+  };
+
+  const handleUpdateClient = (
+    id: string,
+    patch: { name: string; notes?: string }
+  ): boolean => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return false;
+    }
+    const cleanName = patch.name.trim();
+    if (!cleanName) {
+      showToast('error', t('errEnterClientName'));
+      return false;
+    }
+    const norm = normalizeArabicText(cleanName);
+    if (
+      clients.some((c) => c.id !== id && normalizeArabicText(c.name) === norm)
+    ) {
+      showToast('error', t('errDuplicateClientName'));
+      return false;
+    }
+    const cleanNotes = (patch.notes ?? '').trim();
+    if (isCloudActive && activeWorkspace) {
+      void updateClientDoc(activeWorkspace.id, id, actorDisplayName, {
+        name: cleanName,
+        notes: cleanNotes,
+      }).catch(notifySyncError);
+    } else {
+      setClients((prev) =>
+        prev.map((c) =>
+          c.id === id
+            ? {
+                ...c,
+                name: cleanName,
+                notes: cleanNotes,
+                updatedByName: actorDisplayName,
+              }
+            : c
+        )
+      );
+    }
+    showToast('success', t('msgClientUpdated'));
+    return true;
+  };
+
+  const handleDeleteClient = (client: FleetClient) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    const hasLinked =
+      distributionGroups.some((g) => g.clientId === client.id) ||
+      distributionItems.some((i) => i.clientId === client.id);
+    if (hasLinked) {
+      showToast('error', t('errClientHasDistributions'));
+      return;
+    }
+    openConfirm({
+      title: t('confirmDeleteClientTitle'),
+      message: `${t('confirmDeleteClientMsg')} "${client.name}"؟`,
+      confirmLabel: t('delete'),
+      variant: 'danger',
+      onConfirm: () => {
+        if (isCloudActive && activeWorkspace) {
+          void deleteClientDoc(activeWorkspace.id, client.id).catch(
+            notifySyncError
+          );
+        } else {
+          setClients((prev) => prev.filter((c) => c.id !== client.id));
+        }
+        showToast('info', t('msgClientDeleted'));
+      },
+    });
+  };
+
+  const handleEnsureDailyLedger = (date: string) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    if (dailyLedgers.some((l) => l.date === date)) {
+      showToast('info', t('msgLedgerCreated'));
+      return;
+    }
+    const newLedger: DailyDistributionLedger = {
+      id: date,
+      date,
+      notes: '',
+      copiedFromDate: '',
+      createdByName: actorDisplayName,
+      updatedByName: actorDisplayName,
+      createdAtMs: Date.now(),
+      updatedAtMs: Date.now(),
+    };
+    if (isCloudActive && activeWorkspace && user) {
+      void createDailyLedgerDoc(
+        activeWorkspace,
+        user.uid,
+        actorDisplayName,
+        newLedger
+      ).catch(notifySyncError);
+    } else {
+      setDailyLedgers((prev) => [newLedger, ...prev]);
+    }
+    showToast('success', t('msgLedgerCreated'));
+  };
+
+  const handleUpdateLedgerNotes = (date: string, notes: string) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    const exists = dailyLedgers.some((l) => l.date === date);
+    if (!exists) {
+      const created: DailyDistributionLedger = {
+        id: date,
+        date,
+        notes: notes.trim(),
+        copiedFromDate: '',
+        createdByName: actorDisplayName,
+        updatedByName: actorDisplayName,
+        createdAtMs: Date.now(),
+        updatedAtMs: Date.now(),
+      };
+      if (isCloudActive && activeWorkspace && user) {
+        void createDailyLedgerDoc(
+          activeWorkspace,
+          user.uid,
+          actorDisplayName,
+          created
+        ).catch(notifySyncError);
+      } else {
+        setDailyLedgers((prev) => [created, ...prev]);
+      }
+    } else if (isCloudActive && activeWorkspace) {
+      void updateDailyLedgerDoc(
+        activeWorkspace.id,
+        date,
+        actorDisplayName,
+        notes.trim()
+      ).catch(notifySyncError);
+    } else {
+      setDailyLedgers((prev) =>
+        prev.map((l) =>
+          l.date === date
+            ? { ...l, notes: notes.trim(), updatedByName: actorDisplayName }
+            : l
+        )
+      );
+    }
+    showToast('success', t('msgRowUpdated'));
+  };
+
+  const handleAddDistributionGroup = (input: {
+    date: string;
+    clientId: string;
+    clientName?: string;
+    cargoType?: string;
+    notes?: string;
+  }): boolean => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return false;
+    }
+    if (!input.clientId) {
+      showToast('error', t('errSelectClientFirst'));
+      return false;
+    }
+
+    let resolvedClient: FleetClient | undefined;
+    let newClientToCreate: FleetClient | undefined;
+
+    if (input.clientId.startsWith('trip_client::')) {
+      const extractedName = (
+        input.clientName ?? input.clientId.slice('trip_client::'.length)
+      ).trim();
+      if (!extractedName) {
+        showToast('error', t('errSelectClientFirst'));
+        return false;
+      }
+      const norm = normalizeArabicText(extractedName);
+      resolvedClient = clients.find(
+        (c) => normalizeArabicText(c.name) === norm
+      );
+      if (!resolvedClient) {
+        const createdClient: FleetClient = {
+          id: generateId(),
+          name: extractedName,
+          notes: '',
+          createdByName: actorDisplayName,
+          updatedByName: actorDisplayName,
+          createdAtMs: Date.now(),
+          updatedAtMs: Date.now(),
+        };
+        resolvedClient = createdClient;
+        newClientToCreate = createdClient;
+      }
+    } else {
+      resolvedClient = clients.find((c) => c.id === input.clientId);
+    }
+
+    if (!resolvedClient) {
+      showToast('error', t('errSelectClientFirst'));
+      return false;
+    }
+
+    const dayGroups = distributionGroups.filter((g) => g.date === input.date);
+    const maxOrder = dayGroups.reduce(
+      (max, g) => Math.max(max, g.orderIndex),
+      -1
+    );
+    const cleanCargoType = (input.cargoType ?? '').trim();
+    const newGroup: DistributionGroup = {
+      id: generateId(),
+      date: input.date,
+      clientId: resolvedClient.id,
+      clientName: resolvedClient.name,
+      ...(cleanCargoType ? { cargoType: cleanCargoType } : {}),
+      orderIndex: maxOrder + 1,
+      notes: (input.notes ?? '').trim(),
+      createdByName: actorDisplayName,
+      updatedByName: actorDisplayName,
+      createdAtMs: Date.now(),
+      updatedAtMs: Date.now(),
+    };
+    const ledgerMissing = !dailyLedgers.some((l) => l.date === input.date);
+    if (isCloudActive && activeWorkspace && user) {
+      void createDistributionGroupDoc(
+        activeWorkspace,
+        user.uid,
+        actorDisplayName,
+        newGroup,
+        ledgerMissing,
+        newClientToCreate
+      ).catch(notifySyncError);
+    } else {
+      if (newClientToCreate) {
+        setClients((prev) =>
+          [...prev, newClientToCreate].sort((a, b) =>
+            a.name.localeCompare(b.name, 'ar')
+          )
+        );
+      }
+      if (ledgerMissing) {
+        setDailyLedgers((prev) => [
+          {
+            id: input.date,
+            date: input.date,
+            notes: '',
+            createdByName: actorDisplayName,
+            updatedByName: actorDisplayName,
+          },
+          ...prev,
+        ]);
+      }
+      setDistributionGroups((prev) => [...prev, newGroup]);
+    }
+    showToast('success', t('msgGroupAdded'));
+    return true;
+  };
+
+  const handleUpdateDistributionGroup = (
+    groupId: string,
+    patch: { cargoType?: string; notes?: string }
+  ) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    const docPatch: Partial<DistributionGroup> = {};
+    if (patch.cargoType !== undefined) {
+      docPatch.cargoType = patch.cargoType.trim();
+    }
+    if (patch.notes !== undefined) {
+      docPatch.notes = patch.notes.trim();
+    }
+    if (isCloudActive && activeWorkspace) {
+      void updateDistributionGroupDoc(
+        activeWorkspace.id,
+        groupId,
+        actorDisplayName,
+        docPatch
+      ).catch(notifySyncError);
+    } else {
+      setDistributionGroups((prev) =>
+        prev.map((g) =>
+          g.id === groupId
+            ? {
+                ...g,
+                ...(docPatch.cargoType !== undefined
+                  ? { cargoType: docPatch.cargoType }
+                  : {}),
+                ...(docPatch.notes !== undefined
+                  ? { notes: docPatch.notes }
+                  : {}),
+                updatedByName: actorDisplayName,
+              }
+            : g
+        )
+      );
+    }
+    showToast('success', t('msgRowUpdated'));
+  };
+
+  const handleDeleteDistributionGroup = (group: DistributionGroup) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    openConfirm({
+      title: t('distConfirmDeleteGroupTitle'),
+      message: `${t('distConfirmDeleteGroupMsg')} (${group.clientName})`,
+      confirmLabel: t('delete'),
+      variant: 'danger',
+      onConfirm: () => {
+        const itemIds = distributionItems
+          .filter((i) => i.groupId === group.id)
+          .map((i) => i.id);
+        if (isCloudActive && activeWorkspace) {
+          void deleteDistributionGroupBundle(
+            activeWorkspace.id,
+            group.id,
+            itemIds
+          ).catch(notifySyncError);
+        } else {
+          setDistributionItems((prev) =>
+            prev.filter((i) => i.groupId !== group.id)
+          );
+          setDistributionGroups((prev) => prev.filter((g) => g.id !== group.id));
+        }
+        showToast('info', t('msgGroupDeleted'));
+      },
+    });
+  };
+
+  const handleAddDistributionItem = (input: {
+    date: string;
+    groupId: string;
+    driverId: string;
+    driverName: string;
+    vehicleId: string;
+    notes?: string;
+  }): boolean => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return false;
+    }
+    const cleanDriver = input.driverName.trim();
+    if (!cleanDriver || !input.vehicleId) {
+      showToast('error', t('errSelectDriverAndVehicle'));
+      return false;
+    }
+    const group = distributionGroups.find((g) => g.id === input.groupId);
+    const vehicle = vehicles.find((v) => v.id === input.vehicleId);
+    if (!group || !vehicle) {
+      showToast('error', t('errSelectDriverAndVehicle'));
+      return false;
+    }
+    const existingActive = distributionItems.find(
+      (i) => i.date === input.date && i.vehicleId === vehicle.id
+    );
+    if (existingActive) {
+      showToast(
+        'error',
+        `${t('errDuplicateActiveVehicle')} (${vehicle.code} — ${existingActive.clientName})`
+      );
+      return false;
+    }
+    const matchedDriver = drivers.find(
+      (d) =>
+        d.id === input.driverId ||
+        normalizeArabicText(d.name) === normalizeArabicText(cleanDriver)
+    );
+    const groupItems = distributionItems.filter(
+      (i) => i.groupId === group.id
+    );
+    const maxOrder = groupItems.reduce(
+      (max, i) => Math.max(max, i.orderIndex),
+      -1
+    );
+    const now = Date.now();
+    const itemId = generateId();
+    const newItem: DistributionItem = {
+      id: itemId,
+      date: input.date,
+      groupId: group.id,
+      clientId: group.clientId,
+      clientName: group.clientName,
+      driverId: matchedDriver?.id ?? '',
+      driverName: cleanDriver,
+      vehicleId: vehicle.id,
+      vehicleCode: vehicle.code,
+      vehiclePlate: vehicle.plate,
+      ...(vehicle.trailerPlate ? { trailerPlate: vehicle.trailerPlate } : {}),
+      status: 'loading_vessel',
+      statusStartedAtMs: now,
+      unloadingStartedAtMs: 0,
+      unloadingTotalMs: 0,
+      orderIndex: maxOrder + 1,
+      notes: (input.notes ?? '').trim(),
+      createdByName: actorDisplayName,
+      updatedByName: actorDisplayName,
+      createdAtMs: now,
+      updatedAtMs: now,
+    };
+    const initialLog: DistributionHistoryEntry = {
+      id: generateId(),
+      date: input.date,
+      itemId,
+      groupId: group.id,
+      clientId: group.clientId,
+      clientName: group.clientName,
+      vehicleId: vehicle.id,
+      vehicleCode: vehicle.code,
+      vehiclePlate: vehicle.plate,
+      driverName: cleanDriver,
+      fromStatus: '',
+      toStatus: 'loading_vessel',
+      durationMs: 0,
+      changedAtMs: now,
+      changedByName: actorDisplayName,
+      changedByUid: user?.uid ?? 'local',
+      notes: (input.notes ?? '').trim(),
+    };
+    if (isCloudActive && activeWorkspace && user) {
+      void createDistributionItemWithHistoryBatch(
+        activeWorkspace,
+        user.uid,
+        actorDisplayName,
+        newItem,
+        initialLog
+      ).catch(notifySyncError);
+    } else {
+      setDistributionItems((prev) => [...prev, newItem]);
+      setDistributionHistory((prev) => [initialLog, ...prev]);
+    }
+    showToast('success', t('msgRowAdded'));
+    return true;
+  };
+
+  const handleUpdateDistributionItem = (
+    itemId: string,
+    patch: { notes?: string }
+  ) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    const cleanNotes = (patch.notes ?? '').trim();
+    if (isCloudActive && activeWorkspace) {
+      void updateDistributionItemDoc(
+        activeWorkspace.id,
+        itemId,
+        actorDisplayName,
+        { notes: cleanNotes }
+      ).catch(notifySyncError);
+    } else {
+      setDistributionItems((prev) =>
+        prev.map((i) =>
+          i.id === itemId
+            ? { ...i, notes: cleanNotes, updatedByName: actorDisplayName }
+            : i
+        )
+      );
+    }
+    showToast('success', t('msgRowUpdated'));
+  };
+
+  const handleMoveDistributionItem = (
+    item: DistributionItem,
+    targetGroupId: string
+  ) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    const targetGroup = distributionGroups.find((g) => g.id === targetGroupId);
+    if (!targetGroup || targetGroup.id === item.groupId) return;
+    const targetItems = distributionItems.filter(
+      (i) => i.groupId === targetGroup.id
+    );
+    const nextOrder =
+      targetItems.reduce((max, i) => Math.max(max, i.orderIndex), -1) + 1;
+    if (isCloudActive && activeWorkspace) {
+      void updateDistributionItemDoc(
+        activeWorkspace.id,
+        item.id,
+        actorDisplayName,
+        {
+          groupId: targetGroup.id,
+          clientId: targetGroup.clientId,
+          clientName: targetGroup.clientName,
+          orderIndex: nextOrder,
+        }
+      ).catch(notifySyncError);
+    } else {
+      setDistributionItems((prev) =>
+        prev.map((i) =>
+          i.id === item.id
+            ? {
+                ...i,
+                groupId: targetGroup.id,
+                clientId: targetGroup.clientId,
+                clientName: targetGroup.clientName,
+                orderIndex: nextOrder,
+                updatedByName: actorDisplayName,
+              }
+            : i
+        )
+      );
+    }
+    showToast('success', t('msgRowMoved'));
+  };
+
+  const handleReorderGroupItems = (
+    groupId: string,
+    orderedItemIds: string[]
+  ) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    const updates = orderedItemIds.map((id, idx) => ({ id, orderIndex: idx }));
+    if (isCloudActive && activeWorkspace) {
+      void reorderDistributionItemsBatch(
+        activeWorkspace.id,
+        actorDisplayName,
+        updates
+      ).catch(notifySyncError);
+    } else {
+      const orderMap = new Map<string, number>();
+      updates.forEach((u) => orderMap.set(u.id, u.orderIndex));
+      setDistributionItems((prev) =>
+        prev.map((i) =>
+          i.groupId === groupId && orderMap.has(i.id)
+            ? { ...i, orderIndex: orderMap.get(i.id)! }
+            : i
+        )
+      );
+    }
+  };
+
+  const handleDeleteDistributionItem = (item: DistributionItem) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    openConfirm({
+      title: t('distConfirmDeleteRowTitle'),
+      message: `${t('distConfirmDeleteRowMsg')} (${item.driverName} — ${item.vehicleCode})`,
+      confirmLabel: t('delete'),
+      variant: 'danger',
+      onConfirm: () => {
+        if (isCloudActive && activeWorkspace) {
+          void deleteDistributionItemDoc(activeWorkspace.id, item.id).catch(
+            notifySyncError
+          );
+        } else {
+          setDistributionItems((prev) => prev.filter((i) => i.id !== item.id));
+        }
+        showToast('info', t('msgRowDeleted'));
+      },
+    });
+  };
+
+  const handleChangeDistributionItemStatus = (
+    item: DistributionItem,
+    nextStatus: DistributionStatus
+  ) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    if (item.status === nextStatus) return;
+
+    const now = Date.now();
+    const prevStageDuration = Math.max(
+      0,
+      now - (item.statusStartedAtMs || now)
+    );
+
+    let nextUnloadingTotalMs = item.unloadingTotalMs || 0;
+    if (item.status === 'unloading') {
+      const unloadStart = item.unloadingStartedAtMs || item.statusStartedAtMs;
+      nextUnloadingTotalMs += Math.max(0, now - unloadStart);
+    }
+    const nextUnloadingStartedAtMs = nextStatus === 'unloading' ? now : 0;
+
+    const logEntry: DistributionHistoryEntry = {
+      id: generateId(),
+      date: item.date,
+      itemId: item.id,
+      groupId: item.groupId,
+      clientId: item.clientId,
+      clientName: item.clientName,
+      vehicleId: item.vehicleId,
+      vehicleCode: item.vehicleCode,
+      vehiclePlate: item.vehiclePlate,
+      driverName: item.driverName,
+      fromStatus: item.status,
+      toStatus: nextStatus,
+      durationMs: prevStageDuration,
+      changedAtMs: now,
+      changedByName: actorDisplayName,
+      changedByUid: user?.uid ?? 'local',
+    };
+
+    if (isCloudActive && activeWorkspace && user) {
+      void changeDistributionItemStatusBatch(
+        activeWorkspace,
+        user.uid,
+        actorDisplayName,
+        item,
+        nextStatus,
+        now,
+        nextUnloadingStartedAtMs,
+        nextUnloadingTotalMs,
+        logEntry
+      ).catch(notifySyncError);
+    } else {
+      setDistributionItems((prev) =>
+        prev.map((i) =>
+          i.id === item.id
+            ? {
+                ...i,
+                status: nextStatus,
+                statusStartedAtMs: now,
+                unloadingStartedAtMs: nextUnloadingStartedAtMs,
+                unloadingTotalMs: nextUnloadingTotalMs,
+                updatedByName: actorDisplayName,
+              }
+            : i
+        )
+      );
+      setDistributionHistory((prev) => [logEntry, ...prev]);
+    }
+    showToast('success', t('msgStatusUpdated'));
+  };
+
+  const handleCopyPreviousDay = (targetDate: string, sourceDate: string) => {
+    if (isVisitorMode) {
+      showToast('info', t('msgVisitorReadOnly'));
+      return;
+    }
+    const sourceGroups = distributionGroups
+      .filter((g) => g.date === sourceDate)
+      .sort((a, b) => a.orderIndex - b.orderIndex);
+    if (sourceGroups.length === 0) {
+      showToast('error', t('errNoPrevDayToCopy'));
+      return;
+    }
+    const existingTargetGroups = distributionGroups.filter(
+      (g) => g.date === targetDate
+    );
+    const existingTargetVehicleIds = new Set(
+      distributionItems
+        .filter((i) => i.date === targetDate)
+        .map((i) => i.vehicleId)
+    );
+    let nextGroupOrder =
+      existingTargetGroups.reduce((max, g) => Math.max(max, g.orderIndex), -1) +
+      1;
+    const now = Date.now();
+    const newGroups: DistributionGroup[] = [];
+    const newItems: DistributionItem[] = [];
+    const newLogs: DistributionHistoryEntry[] = [];
+
+    for (const srcGroup of sourceGroups) {
+      const newGroupId = generateId();
+      newGroups.push({
+        id: newGroupId,
+        date: targetDate,
+        clientId: srcGroup.clientId,
+        clientName: srcGroup.clientName,
+        ...(srcGroup.cargoType ? { cargoType: srcGroup.cargoType } : {}),
+        orderIndex: nextGroupOrder++,
+        notes: srcGroup.notes ?? '',
+        createdByName: actorDisplayName,
+        updatedByName: actorDisplayName,
+        createdAtMs: now,
+        updatedAtMs: now,
+      });
+
+      const srcItems = distributionItems
+        .filter((i) => i.groupId === srcGroup.id)
+        .sort((a, b) => a.orderIndex - b.orderIndex);
+      let itemOrder = 0;
+      for (const srcItem of srcItems) {
+        if (existingTargetVehicleIds.has(srcItem.vehicleId)) continue;
+        existingTargetVehicleIds.add(srcItem.vehicleId);
+        const newItemId = generateId();
+        newItems.push({
+          id: newItemId,
+          date: targetDate,
+          groupId: newGroupId,
+          clientId: srcGroup.clientId,
+          clientName: srcGroup.clientName,
+          driverId: srcItem.driverId,
+          driverName: srcItem.driverName,
+          vehicleId: srcItem.vehicleId,
+          vehicleCode: srcItem.vehicleCode,
+          vehiclePlate: srcItem.vehiclePlate,
+          ...(srcItem.trailerPlate
+            ? { trailerPlate: srcItem.trailerPlate }
+            : {}),
+          status: 'loading_vessel',
+          statusStartedAtMs: now,
+          unloadingStartedAtMs: 0,
+          unloadingTotalMs: 0,
+          orderIndex: itemOrder++,
+          notes: srcItem.notes ?? '',
+          createdByName: actorDisplayName,
+          updatedByName: actorDisplayName,
+          createdAtMs: now,
+          updatedAtMs: now,
+        });
+        newLogs.push({
+          id: generateId(),
+          date: targetDate,
+          itemId: newItemId,
+          groupId: newGroupId,
+          clientId: srcGroup.clientId,
+          clientName: srcGroup.clientName,
+          vehicleId: srcItem.vehicleId,
+          vehicleCode: srcItem.vehicleCode,
+          vehiclePlate: srcItem.vehiclePlate,
+          driverName: srcItem.driverName,
+          fromStatus: '',
+          toStatus: 'loading_vessel',
+          durationMs: 0,
+          changedAtMs: now,
+          changedByName: actorDisplayName,
+          changedByUid: user?.uid ?? 'local',
+          notes: srcItem.notes ?? '',
+        });
+      }
+    }
+
+    const targetLedgerExists = dailyLedgers.some((l) => l.date === targetDate);
+    if (isCloudActive && activeWorkspace && user) {
+      void copyPreviousDayDistributionsBatch(
+        activeWorkspace,
+        user.uid,
+        actorDisplayName,
+        targetDate,
+        sourceDate,
+        targetLedgerExists,
+        newGroups,
+        newItems,
+        newLogs
+      ).catch(notifySyncError);
+    } else {
+      if (!targetLedgerExists) {
+        setDailyLedgers((prev) => [
+          {
+            id: targetDate,
+            date: targetDate,
+            notes: '',
+            copiedFromDate: sourceDate,
+            createdByName: actorDisplayName,
+            updatedByName: actorDisplayName,
+          },
+          ...prev,
+        ]);
+      }
+      setDistributionGroups((prev) => [...prev, ...newGroups]);
+      setDistributionItems((prev) => [...prev, ...newItems]);
+      setDistributionHistory((prev) => [...newLogs, ...prev]);
+    }
+    showToast('success', t('msgCopiedPrevDay'));
   };
 
   // Internal Storage handlers
@@ -3250,6 +4312,10 @@ export default function App() {
     const thisWeekTripsCount =
       thisWeekExternalCount + thisWeekDailyTripsCount + thisWeekInternalCount;
 
+    const todayDistributionTrucksCount = distributionItems.filter(
+      (i) => i.date === todayDate
+    ).length;
+
     return {
       todayTripsCount,
       todayInternalTripsCount,
@@ -3258,6 +4324,8 @@ export default function App() {
       thisWeekTripsCount,
       catalogCount: catalogItems.length,
       authorizationsCount: authorizations.length,
+      todayDistributionTrucksCount,
+      clientsCount: clients.length,
     };
   }, [
     trips,
@@ -3267,12 +4335,17 @@ export default function App() {
     catalogItems,
     authorizations,
     todayDate,
+    distributionItems,
+    clients,
   ]);
 
   const allDriverSuggestions = useMemo(() => {
     const seen = new Set<string>();
     for (const d of drivers) {
       if (d.name.trim()) seen.add(d.name.trim());
+    }
+    for (const lic of savedLicenses) {
+      if ((lic.driverName ?? '').trim()) seen.add(lic.driverName.trim());
     }
     for (const tr of trips) {
       if ((tr.driver ?? '').trim()) seen.add(tr.driver.trim());
@@ -3287,7 +4360,7 @@ export default function App() {
       if ((a.driverName ?? '').trim()) seen.add(a.driverName.trim());
     }
     return Array.from(seen).sort((a, b) => a.localeCompare(b));
-  }, [drivers, trips, weeklyTrips, internalStorage, authorizations]);
+  }, [drivers, savedLicenses, trips, weeklyTrips, internalStorage, authorizations]);
 
   type NavItemDef = {
     id: PageId;
@@ -3307,6 +4380,18 @@ export default function App() {
       title: t('navGroupOperations'),
       items: [
         { id: 'dashboard', label: t('home'), icon: LayoutDashboard },
+        {
+          id: 'dailyDistribution',
+          label: t('dailyDistributionNav'),
+          icon: ClipboardList,
+          count: sidebarMetrics.todayDistributionTrucksCount,
+        },
+        {
+          id: 'clients',
+          label: t('clientsNav'),
+          icon: Building2,
+          count: sidebarMetrics.clientsCount,
+        },
         {
           id: 'trips',
           label: t('trips'),
@@ -3652,8 +4737,20 @@ export default function App() {
         trips,
         authorizations,
         whatsAppCopiedToday,
+        shiftStates,
+        shiftDelayThresholdHours,
       }),
-    [lang, todayDate, vehicles, drivers, trips, authorizations, whatsAppCopiedToday]
+    [
+      lang,
+      todayDate,
+      vehicles,
+      drivers,
+      trips,
+      authorizations,
+      whatsAppCopiedToday,
+      shiftStates,
+      shiftDelayThresholdHours,
+    ]
   );
 
   const visibleSmartAlerts = useMemo(
@@ -3988,267 +5085,389 @@ export default function App() {
         />
       )}
 
-      {/* Sidebar Navigation */}
+      {/* Executive Sidebar Navigation */}
       <aside
-        className={`fixed inset-y-0 start-0 z-40 flex w-[276px] shrink-0 flex-col border-e border-slate-200/80 bg-[#0B1220] text-slate-100 transition-transform duration-200 dark:border-slate-800/80 lg:static lg:translate-x-0 ${
+        className={`fixed inset-y-0 start-0 z-40 flex shrink-0 flex-col border-e border-slate-200/90 bg-white text-slate-800 transition-all duration-200 dark:border-slate-800/85 dark:bg-[#0B1220] dark:text-slate-100 lg:static lg:translate-x-0 ${
+          sidebarCollapsed && !mobileMenuOpen ? 'w-[272px] lg:w-[74px]' : 'w-[272px] lg:w-[258px]'
+        } ${
           mobileMenuOpen
-            ? 'translate-x-0'
+            ? 'translate-x-0 shadow-2xl'
             : lang === 'ar'
               ? 'translate-x-full'
               : '-translate-x-full'
         }`}
       >
-        {/* Brand Header */}
-        <div className="flex h-16 items-center justify-between gap-2.5 border-b border-white/[0.07] px-4">
-          <div className="flex items-center gap-3 min-w-0">
-            <BrandLogo
-              logoDataUrl={brandingConfig.logoDataUrl}
-              alt={resolvedBrandTitle}
-              className="h-9 w-9 shrink-0 ring-1 ring-white/15 shadow-sm"
-              roundedClassName="rounded-xl"
-            />
-            <div className="min-w-0">
-              <div className="truncate text-sm font-extrabold tracking-tight text-white">
-                {resolvedBrandTitle}
-              </div>
-              {resolvedBrandSubtitle && (
-                <div className="truncate text-[11px] font-medium text-slate-400">
-                  {resolvedBrandSubtitle}
-                </div>
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            onClick={() => setMobileMenuOpen(false)}
-            className="rounded-xl p-1.5 text-slate-400 transition-colors hover:bg-white/[0.06] hover:text-white lg:hidden shrink-0"
-            aria-label="Close navigation"
-          >
-            <X className="h-5 w-5" />
-          </button>
-        </div>
+        {(() => {
+          const isCompact = sidebarCollapsed && !mobileMenuOpen;
+          const CollapseIcon =
+            lang === 'ar'
+              ? isCompact
+                ? ChevronLeft
+                : ChevronRight
+              : isCompact
+                ? ChevronRight
+                : ChevronLeft;
 
-        {/* Navigation Links */}
-        <nav
-          className="flex-1 space-y-4 overflow-y-auto px-3 py-4"
-          aria-label="Primary Navigation"
-        >
-          {navSections.map((section, secIdx) => (
-            <div
-              key={section.id}
-              className={
-                secIdx > 0
-                  ? 'border-t border-white/[0.06] pt-3.5'
-                  : undefined
-              }
-            >
-              <div className="px-2.5 pb-2 text-[11px] font-bold tracking-wide text-slate-500">
-                {section.title}
-              </div>
-              <div className="space-y-1">
-                {section.items.map((item) => {
-                  const Icon = item.icon;
-                  const isActive = activePage === item.id;
-                  const hasAlert =
-                    typeof item.alertCount === 'number' && item.alertCount > 0;
-                  const hasCount =
-                    typeof item.count === 'number' && item.count > 0;
-
-                  return (
-                    <button
-                      key={item.id}
-                      type="button"
-                      onClick={() => selectPage(item.id)}
-                      className={`group relative flex min-h-[44px] w-full items-center justify-between gap-2.5 rounded-xl px-2.5 py-2 text-[13px] transition-all duration-150 whitespace-nowrap ${
-                        isActive
-                          ? 'bg-white/[0.08] font-bold text-white ring-1 ring-inset ring-blue-400/35 shadow-sm shadow-black/25'
-                          : 'font-semibold text-slate-300/90 hover:bg-white/[0.045] hover:text-white'
-                      }`}
-                    >
-                      {isActive && (
-                        <span
-                          className="absolute start-0 top-1/2 h-5 w-1 -translate-y-1/2 rounded-e-full bg-blue-400"
-                          aria-hidden="true"
-                        />
-                      )}
-
-                      <span className="flex min-w-0 items-center gap-2.5">
-                        <span
-                          className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-lg transition-all duration-150 ${
-                            isActive
-                              ? 'bg-gradient-to-br from-blue-500 to-blue-600 text-white shadow-sm shadow-blue-950/50 ring-1 ring-inset ring-white/20'
-                              : 'bg-white/[0.045] text-slate-400 ring-1 ring-inset ring-white/[0.07] group-hover:bg-white/[0.09] group-hover:text-slate-100'
-                          }`}
-                        >
-                          <Icon className="h-4 w-4" />
-                        </span>
-                        <span className="truncate">{item.label}</span>
-                      </span>
-
-                      <span className="flex shrink-0 items-center gap-1.5">
-                        {hasAlert ? (
-                          <span className="font-mono text-[11px] font-bold tabular-nums text-amber-400">
-                            {item.alertCount}
-                          </span>
-                        ) : hasCount ? (
-                          <span
-                            className={`font-mono text-[11px] font-semibold tabular-nums ${
-                              isActive ? 'text-blue-200' : 'text-slate-500 group-hover:text-slate-300'
-                            }`}
-                          >
-                            {item.count}
-                          </span>
-                        ) : null}
-
-                        {isActive &&
-                          (lang === 'ar' ? (
-                            <ChevronLeft className="h-3.5 w-3.5 text-blue-300" />
-                          ) : (
-                            <ChevronRight className="h-3.5 w-3.5 text-blue-300" />
-                          ))}
-                      </span>
-                    </button>
-                  );
-                })}
-              </div>
-            </div>
-          ))}
-        </nav>
-
-        {/* Quiet Streamlined Utility Footer */}
-        <div className="border-t border-white/[0.07] p-3 space-y-2">
-          <div className="space-y-0.5">
-            {!isVisitorMode && isOwner && (
-              <button
-                type="button"
-                onClick={() => setBrandingModalOpen(true)}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-medium text-slate-300 transition-colors hover:bg-white/[0.05] hover:text-white"
-              >
-                <Building2 className="h-3.5 w-3.5 shrink-0 text-blue-400" />
-                <span className="truncate">{t('brandingMenuBtn')}</span>
-              </button>
-            )}
-
-            {!isVisitorMode && isOwner && (
-              <button
-                type="button"
-                onClick={() => setMaintenanceModalOpen(true)}
-                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-colors ${
-                  maintenanceConfig.enabled
-                    ? 'bg-amber-500/15 text-amber-200 ring-1 ring-inset ring-amber-500/30 hover:bg-amber-500/20'
-                    : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
+          return (
+            <>
+              {/* Brand Header */}
+              <div
+                className={`flex h-16 shrink-0 items-center border-b border-slate-200/80 dark:border-white/[0.07] ${
+                  isCompact ? 'justify-center px-2' : 'justify-between gap-2 px-4'
                 }`}
               >
-                <span className="inline-flex items-center gap-2.5 truncate">
-                  <Wrench
-                    className={`h-3.5 w-3.5 shrink-0 ${
-                      maintenanceConfig.enabled ? 'text-amber-400' : 'text-slate-400'
-                    }`}
+                <div className="flex min-w-0 items-center gap-2.5">
+                  <BrandLogo
+                    logoDataUrl={brandingConfig.logoDataUrl}
+                    alt={resolvedBrandTitle}
+                    className="h-9 w-9 shrink-0 ring-1 ring-slate-200/80 dark:ring-white/15"
+                    roundedClassName="rounded-xl"
                   />
-                  <span className="truncate">
-                    {maintenanceConfig.enabled
-                      ? t('maintenanceBtnReopen')
-                      : t('maintenanceBtnClose')}
-                  </span>
-                </span>
-              </button>
-            )}
-
-            {!isVisitorMode && (
-              <button
-                type="button"
-                onClick={() => setCloudModalOpen(true)}
-                className={`flex w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-xs font-medium transition-colors ${
-                  isCloudActive
-                    ? 'text-emerald-300 hover:bg-emerald-500/10'
-                    : 'text-slate-300 hover:bg-white/[0.05] hover:text-white'
-                }`}
-              >
-                <span className="inline-flex items-center gap-2.5 truncate">
-                  {isCloudActive ? (
-                    <Cloud className="h-3.5 w-3.5 shrink-0 text-emerald-400" />
-                  ) : (
-                    <CloudOff className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                  {!isCompact && (
+                    <div className="min-w-0">
+                      <div className="truncate text-sm font-extrabold tracking-tight text-slate-900 dark:text-white">
+                        {resolvedBrandTitle}
+                      </div>
+                      {resolvedBrandSubtitle && (
+                        <div className="truncate text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                          {resolvedBrandSubtitle}
+                        </div>
+                      )}
+                    </div>
                   )}
-                  <span className="truncate">
-                    {isCloudActive ? t('cloudSyncConnected') : t('cloudSyncLocal')}
-                  </span>
-                </span>
-                {joinRequests.length > 0 && (
-                  <span className="font-mono text-[11px] font-bold text-amber-300 tabular-nums">
-                    ({joinRequests.length})
-                  </span>
+                </div>
+
+                {!isCompact && (
+                  <button
+                    type="button"
+                    onClick={toggleSidebarCollapsed}
+                    className="hidden h-7 w-7 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-slate-200 lg:inline-flex"
+                    title={lang === 'ar' ? 'طي القائمة' : 'Collapse sidebar'}
+                    aria-label={lang === 'ar' ? 'طي القائمة' : 'Collapse sidebar'}
+                  >
+                    <CollapseIcon className="h-4 w-4" />
+                  </button>
                 )}
-              </button>
-            )}
 
-            <PWAInstallButton lang={lang} pwa={pwa} variant="sidebar" />
-
-            {isVisitorMode ? (
-              <button
-                type="button"
-                onClick={handleExitVisitorMode}
-                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-amber-300 transition-colors hover:bg-amber-500/10"
-              >
-                <LogOut className="h-3.5 w-3.5 shrink-0" />
-                <span>{t('exitVisitorMode')}</span>
-              </button>
-            ) : (
-              user && (
                 <button
                   type="button"
-                  onClick={() => void handleSignOut('manual')}
-                  className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-rose-300/90 transition-colors hover:bg-rose-500/10 hover:text-rose-200"
+                  onClick={() => setMobileMenuOpen(false)}
+                  className="rounded-lg p-1.5 text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-white lg:hidden shrink-0"
+                  aria-label="Close navigation"
                 >
-                  <LogOut className="h-3.5 w-3.5 shrink-0" />
-                  <span>{t('signOut')}</span>
+                  <X className="h-5 w-5" />
                 </button>
-              )
-            )}
-          </div>
+              </div>
 
-          {/* Quiet Operator Meta Strip */}
-          <div className="rounded-xl bg-white/[0.04] px-3 py-2.5">
-            <div className="flex items-center justify-between gap-2 text-[11px] text-slate-400">
-              <span className="truncate">{t('managedByLabel')}</span>
-              <span className="font-mono tabular-nums text-[10.5px] text-slate-400 shrink-0">
-                {formattedDisplayDate}
-              </span>
-            </div>
-            <div className="mt-0.5 truncate text-xs font-bold tracking-wide text-slate-100">
-              {resolvedManagedByName}
-            </div>
-          </div>
-
-          {/* Compact Side-by-Side Theme & Language Controls */}
-          <div className="grid grid-cols-2 gap-1.5">
-            <button
-              type="button"
-              role="switch"
-              aria-checked={theme === 'dark'}
-              onClick={toggleTheme}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] whitespace-nowrap"
-            >
-              {theme === 'dark' ? (
-                <Sun className="h-3.5 w-3.5 text-amber-400 shrink-0" />
-              ) : (
-                <Moon className="h-3.5 w-3.5 text-blue-400 shrink-0" />
+              {isCompact && (
+                <div className="hidden justify-center border-b border-slate-200/70 py-1.5 dark:border-white/[0.06] lg:flex">
+                  <button
+                    type="button"
+                    onClick={toggleSidebarCollapsed}
+                    className="inline-flex h-7 w-9 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-slate-100 hover:text-slate-700 dark:hover:bg-white/[0.06] dark:hover:text-slate-200"
+                    title={lang === 'ar' ? 'توسيع القائمة' : 'Expand sidebar'}
+                    aria-label={lang === 'ar' ? 'توسيع القائمة' : 'Expand sidebar'}
+                  >
+                    <CollapseIcon className="h-4 w-4" />
+                  </button>
+                </div>
               )}
-              <span className="truncate">
-                {theme === 'dark' ? t('lightMode') : t('darkMode')}
-              </span>
-            </button>
 
-            <button
-              type="button"
-              onClick={() => setLang((prev) => (prev === 'ar' ? 'en' : 'ar'))}
-              className="flex items-center justify-center gap-1.5 rounded-xl bg-white/[0.04] px-2.5 py-2 text-xs font-semibold text-slate-200 transition-colors hover:bg-white/[0.08] whitespace-nowrap"
-            >
-              <Globe className="h-3.5 w-3.5 text-slate-400 shrink-0" />
-              <span>{lang === 'ar' ? 'English' : 'العربية'}</span>
-            </button>
-          </div>
-        </div>
+              {/* Primary Navigation */}
+              <nav
+                className={`flex-1 overflow-y-auto py-4 ${
+                  isCompact ? 'space-y-3 px-2.5' : 'space-y-5 px-3'
+                }`}
+                aria-label="Primary Navigation"
+              >
+                {navSections.map((section, secIdx) => (
+                  <div
+                    key={section.id}
+                    className={
+                      isCompact && secIdx > 0
+                        ? 'border-t border-slate-200/70 pt-3 dark:border-white/[0.06]'
+                        : undefined
+                    }
+                  >
+                    {!isCompact && (
+                      <div className="px-2.5 pb-1.5 text-[11px] font-semibold text-slate-400 dark:text-slate-500">
+                        {section.title}
+                      </div>
+                    )}
+                    <div className="space-y-0.5">
+                      {section.items.map((item) => {
+                        const Icon = item.icon;
+                        const isActive = activePage === item.id;
+                        const hasAlert =
+                          typeof item.alertCount === 'number' &&
+                          item.alertCount > 0;
+                        const hasCount =
+                          typeof item.count === 'number' && item.count > 0;
+
+                        return (
+                          <button
+                            key={item.id}
+                            type="button"
+                            onClick={() => selectPage(item.id)}
+                            title={isCompact ? item.label : undefined}
+                            className={`group relative flex min-h-[42px] w-full items-center ${
+                              isCompact
+                                ? 'justify-center px-2'
+                                : 'justify-between gap-2.5 px-2.5'
+                            } rounded-xl py-2 text-[13px] transition-colors duration-150 whitespace-nowrap ${
+                              isActive
+                                ? 'bg-blue-50 font-bold text-blue-700 ring-1 ring-inset ring-blue-200/80 dark:bg-blue-500/12 dark:text-blue-300 dark:ring-blue-500/25'
+                                : 'font-medium text-slate-600 hover:bg-slate-100/85 hover:text-slate-900 dark:text-slate-300/90 dark:hover:bg-white/[0.05] dark:hover:text-white'
+                            }`}
+                          >
+                            <span
+                              className={`flex min-w-0 items-center ${
+                                isCompact ? 'justify-center' : 'gap-3'
+                              }`}
+                            >
+                              <Icon
+                                className={`h-[18px] w-[18px] shrink-0 transition-colors ${
+                                  isActive
+                                    ? 'text-blue-600 dark:text-blue-400'
+                                    : 'text-slate-400 group-hover:text-slate-700 dark:text-slate-500 dark:group-hover:text-slate-200'
+                                }`}
+                              />
+                              {!isCompact && (
+                                <span className="truncate">{item.label}</span>
+                              )}
+                            </span>
+
+                            {!isCompact && (
+                              <span className="flex shrink-0 items-center">
+                                {hasAlert ? (
+                                  <span className="rounded-md bg-amber-100/90 px-1.5 py-0.5 font-mono text-[11px] font-bold tabular-nums text-amber-800 dark:bg-amber-500/15 dark:text-amber-300">
+                                    {item.alertCount}
+                                  </span>
+                                ) : hasCount ? (
+                                  <span
+                                    className={`font-mono text-[11.5px] font-semibold tabular-nums ${
+                                      isActive
+                                        ? 'text-blue-600/90 dark:text-blue-300'
+                                        : 'text-slate-400 group-hover:text-slate-600 dark:text-slate-500 dark:group-hover:text-slate-300'
+                                    }`}
+                                  >
+                                    {item.count}
+                                  </span>
+                                ) : null}
+                              </span>
+                            )}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                ))}
+              </nav>
+
+              {/* Streamlined Workspace Footer */}
+              <div className="shrink-0 space-y-2 border-t border-slate-200/80 p-3 dark:border-white/[0.07]">
+                {/* Quick System Controls */}
+                <div className="space-y-0.5">
+                  {!isVisitorMode && isOwner && (
+                    <button
+                      type="button"
+                      onClick={() => setBrandingModalOpen(true)}
+                      title={isCompact ? t('brandingMenuBtn') : undefined}
+                      className={`flex w-full items-center ${
+                        isCompact ? 'justify-center px-2' : 'gap-2.5 px-2.5'
+                      } rounded-lg py-2 text-xs font-medium text-slate-600 transition-colors hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.05] dark:hover:text-white`}
+                    >
+                      <Building2 className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
+                      {!isCompact && (
+                        <span className="truncate">{t('brandingMenuBtn')}</span>
+                      )}
+                    </button>
+                  )}
+
+                  {!isVisitorMode && isOwner && (
+                    <button
+                      type="button"
+                      onClick={() => setMaintenanceModalOpen(true)}
+                      title={
+                        isCompact
+                          ? maintenanceConfig.enabled
+                            ? t('maintenanceBtnReopen')
+                            : t('maintenanceBtnClose')
+                          : undefined
+                      }
+                      className={`flex w-full items-center ${
+                        isCompact
+                          ? 'justify-center px-2'
+                          : 'justify-between gap-2 px-2.5'
+                      } rounded-lg py-2 text-xs font-medium transition-colors ${
+                        maintenanceConfig.enabled
+                          ? 'bg-amber-50 text-amber-800 ring-1 ring-inset ring-amber-200 hover:bg-amber-100 dark:bg-amber-500/15 dark:text-amber-200 dark:ring-amber-500/30 dark:hover:bg-amber-500/20'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.05] dark:hover:text-white'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2.5 truncate">
+                        <Wrench
+                          className={`h-4 w-4 shrink-0 ${
+                            maintenanceConfig.enabled
+                              ? 'text-amber-600 dark:text-amber-400'
+                              : 'text-slate-400'
+                          }`}
+                        />
+                        {!isCompact && (
+                          <span className="truncate">
+                            {maintenanceConfig.enabled
+                              ? t('maintenanceBtnReopen')
+                              : t('maintenanceBtnClose')}
+                          </span>
+                        )}
+                      </span>
+                    </button>
+                  )}
+
+                  {!isVisitorMode && (
+                    <button
+                      type="button"
+                      onClick={() => setCloudModalOpen(true)}
+                      title={
+                        isCompact
+                          ? isCloudActive
+                            ? t('cloudSyncConnected')
+                            : t('cloudSyncLocal')
+                          : undefined
+                      }
+                      className={`flex w-full items-center ${
+                        isCompact
+                          ? 'justify-center px-2'
+                          : 'justify-between gap-2 px-2.5'
+                      } rounded-lg py-2 text-xs font-medium transition-colors ${
+                        isCloudActive
+                          ? 'text-emerald-700 hover:bg-emerald-50 dark:text-emerald-300 dark:hover:bg-emerald-500/10'
+                          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900 dark:text-slate-300 dark:hover:bg-white/[0.05] dark:hover:text-white'
+                      }`}
+                    >
+                      <span className="inline-flex items-center gap-2.5 truncate">
+                        {isCloudActive ? (
+                          <Cloud className="h-4 w-4 shrink-0 text-emerald-600 dark:text-emerald-400" />
+                        ) : (
+                          <CloudOff className="h-4 w-4 shrink-0 text-slate-400" />
+                        )}
+                        {!isCompact && (
+                          <span className="truncate">
+                            {isCloudActive
+                              ? t('cloudSyncConnected')
+                              : t('cloudSyncLocal')}
+                          </span>
+                        )}
+                      </span>
+                      {!isCompact && joinRequests.length > 0 && (
+                        <span className="font-mono text-[11px] font-bold tabular-nums text-amber-600 dark:text-amber-300">
+                          ({joinRequests.length})
+                        </span>
+                      )}
+                    </button>
+                  )}
+
+                  <PWAInstallButton
+                    lang={lang}
+                    pwa={pwa}
+                    variant="sidebar"
+                    compact={isCompact}
+                  />
+                </div>
+
+                {/* Operator Profile & Sign-Out Strip */}
+                <div
+                  className={`flex items-center border-t border-slate-200/70 pt-2.5 dark:border-white/[0.06] ${
+                    isCompact ? 'justify-center' : 'justify-between gap-2 px-1'
+                  }`}
+                >
+                  {!isCompact && (
+                    <div className="flex min-w-0 items-center gap-2.5">
+                      <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-lg bg-slate-100 text-xs font-extrabold text-slate-700 ring-1 ring-inset ring-slate-200/80 dark:bg-white/[0.07] dark:text-slate-100 dark:ring-white/10">
+                        {resolvedManagedByName.trim().charAt(0).toUpperCase() || 'M'}
+                      </span>
+                      <div className="min-w-0">
+                        <div className="truncate text-xs font-bold text-slate-900 dark:text-slate-100">
+                          {resolvedManagedByName}
+                        </div>
+                        <div className="truncate text-[10.5px] font-medium text-slate-400 dark:text-slate-500">
+                          {t('managedByLabel')}
+                        </div>
+                      </div>
+                    </div>
+                  )}
+
+                  {isVisitorMode ? (
+                    <button
+                      type="button"
+                      onClick={handleExitVisitorMode}
+                      title={t('exitVisitorMode')}
+                      aria-label={t('exitVisitorMode')}
+                      className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-amber-600 transition-colors hover:bg-amber-50 dark:text-amber-300 dark:hover:bg-amber-500/15"
+                    >
+                      <LogOut className="h-4 w-4" />
+                    </button>
+                  ) : (
+                    user && (
+                      <button
+                        type="button"
+                        onClick={() => void handleSignOut('manual')}
+                        title={t('signOut')}
+                        aria-label={t('signOut')}
+                        className="inline-flex h-8 w-8 shrink-0 items-center justify-center rounded-lg text-slate-400 transition-colors hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-500/15 dark:hover:text-rose-300"
+                      >
+                        <LogOut className="h-4 w-4" />
+                      </button>
+                    )
+                  )}
+                </div>
+
+                {/* Compact Segmented Theme & Language Controls */}
+                <div
+                  className={
+                    isCompact
+                      ? 'flex flex-col gap-1.5'
+                      : 'grid grid-cols-2 gap-1.5'
+                  }
+                >
+                  <button
+                    type="button"
+                    role="switch"
+                    aria-checked={theme === 'dark'}
+                    onClick={toggleTheme}
+                    title={theme === 'dark' ? t('lightMode') : t('darkMode')}
+                    className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08] whitespace-nowrap"
+                  >
+                    {theme === 'dark' ? (
+                      <Sun className="h-3.5 w-3.5 shrink-0 text-amber-400" />
+                    ) : (
+                      <Moon className="h-3.5 w-3.5 shrink-0 text-blue-600" />
+                    )}
+                    {!isCompact && (
+                      <span className="truncate">
+                        {theme === 'dark' ? t('lightMode') : t('darkMode')}
+                      </span>
+                    )}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() =>
+                      setLang((prev) => (prev === 'ar' ? 'en' : 'ar'))
+                    }
+                    title={lang === 'ar' ? 'English' : 'العربية'}
+                    className="flex h-8 items-center justify-center gap-1.5 rounded-lg border border-slate-200/80 bg-slate-50/70 px-2 text-xs font-semibold text-slate-700 transition-colors hover:bg-slate-100 dark:border-white/[0.08] dark:bg-white/[0.04] dark:text-slate-200 dark:hover:bg-white/[0.08] whitespace-nowrap"
+                  >
+                    <Globe className="h-3.5 w-3.5 shrink-0 text-slate-400" />
+                    {!isCompact && (
+                      <span>{lang === 'ar' ? 'EN' : 'AR'}</span>
+                    )}
+                  </button>
+                </div>
+              </div>
+            </>
+          );
+        })()}
       </aside>
 
       {/* Main Content Area */}
@@ -4459,6 +5678,61 @@ export default function App() {
               onDeleteTrip={handleDeleteTrip}
               brandTitle={resolvedBrandTitle}
               managedByName={resolvedManagedByName}
+            />
+          )}
+
+          {activePage === 'dailyDistribution' && (
+            <DailyDistributionView
+              lang={lang}
+              todayDate={todayDate}
+              isVisitorMode={isVisitorMode}
+              clients={clients}
+              catalogItems={catalogItems}
+              vehicles={vehicles}
+              drivers={drivers}
+              trips={trips}
+              authorizations={authorizations}
+              savedLicenses={savedLicenses}
+              driverSuggestions={allDriverSuggestions}
+              dailyLedgers={dailyLedgers}
+              distributionGroups={distributionGroups}
+              distributionItems={distributionItems}
+              distributionHistory={distributionHistory}
+              brandTitle={resolvedBrandTitle}
+              brandSubtitle={resolvedBrandSubtitle}
+              managedByName={resolvedManagedByName}
+              onOpenClients={() => selectPage('clients')}
+              onImportClients={handleImportTripClients}
+              onEnsureDailyLedger={handleEnsureDailyLedger}
+              onUpdateLedgerNotes={handleUpdateLedgerNotes}
+              onCopyPreviousDay={handleCopyPreviousDay}
+              onAddDistributionGroup={handleAddDistributionGroup}
+              onUpdateDistributionGroup={handleUpdateDistributionGroup}
+              onDeleteDistributionGroup={handleDeleteDistributionGroup}
+              onAddDistributionItem={handleAddDistributionItem}
+              onUpdateDistributionItem={handleUpdateDistributionItem}
+              onMoveDistributionItem={handleMoveDistributionItem}
+              onReorderGroupItems={handleReorderGroupItems}
+              onDeleteDistributionItem={handleDeleteDistributionItem}
+              onChangeItemStatus={handleChangeDistributionItemStatus}
+              onNotify={(type, message) => showToast(type, message)}
+            />
+          )}
+
+          {activePage === 'clients' && (
+            <ClientsView
+              lang={lang}
+              isVisitorMode={isVisitorMode}
+              clients={clients}
+              catalogItems={catalogItems}
+              trips={trips}
+              distributionGroups={distributionGroups}
+              distributionItems={distributionItems}
+              onAddClient={handleAddClient}
+              onImportClients={handleImportTripClients}
+              onUpdateClient={handleUpdateClient}
+              onDeleteClient={handleDeleteClient}
+              onOpenDailyDistribution={() => selectPage('dailyDistribution')}
             />
           )}
 

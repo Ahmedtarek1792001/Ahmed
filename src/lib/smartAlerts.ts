@@ -5,6 +5,7 @@ import {
   normalizeTripPoints,
   PageId,
   ShiftType,
+  ShiftVehicleState,
   Trip,
   Vehicle,
 } from '../types/fleet';
@@ -53,6 +54,27 @@ const STATUS_SINCE_KEY = 'smart_status_since_v1';
 const WHATSAPP_COPIED_KEY = 'whatsapp_summary_copied_dates_v1';
 const DISMISSED_ALERTS_KEY = 'smart_alerts_dismissed_v1';
 const AUTH_NOTIFIED_KEY = 'auth_notified_v1';
+const SHIFT_DELAY_THRESHOLD_KEY = 'shift_delay_threshold_hours_v1';
+
+export function readShiftDelayThresholdHours(): number {
+  try {
+    const raw = localStorage.getItem(SHIFT_DELAY_THRESHOLD_KEY);
+    const num = Number(raw);
+    if (Number.isFinite(num) && num >= 1 && num <= 24) return num;
+  } catch {
+    // ignore storage errors
+  }
+  return 3;
+}
+
+export function saveShiftDelayThresholdHours(hours: number): void {
+  const clamped = Math.min(24, Math.max(1, Math.round(hours * 2) / 2));
+  try {
+    localStorage.setItem(SHIFT_DELAY_THRESHOLD_KEY, String(clamped));
+  } catch {
+    // ignore storage errors
+  }
+}
 
 interface StatusSinceEntry {
   status: string;
@@ -209,7 +231,10 @@ export function buildSmartAlerts(params: {
   trips: Trip[];
   authorizations: DriverAuthorization[];
   whatsAppCopiedToday: boolean;
+  shiftStates?: ShiftVehicleState[];
+  shiftDelayThresholdHours?: number;
   nowHour?: number;
+  nowMs?: number;
 }): SmartAlert[] {
   const {
     lang,
@@ -219,7 +244,10 @@ export function buildSmartAlerts(params: {
     trips,
     authorizations,
     whatsAppCopiedToday,
+    shiftStates = [],
+    shiftDelayThresholdHours = 3,
     nowHour = new Date().getHours(),
+    nowMs = Date.now(),
   } = params;
   const isAr = lang === 'ar';
   const alerts: SmartAlert[] = [];
@@ -521,6 +549,52 @@ export function buildSmartAlerts(params: {
         actionLabel: isAr ? 'نسخ ملخص واتساب' : 'Copy WhatsApp Summary',
       });
     }
+  }
+
+  // 6. Prolonged Loading / Unloading Wait on Shift Board (Early Delay / Demurrage Detection)
+  const thresholdMs = Math.max(1, shiftDelayThresholdHours) * 3600 * 1000;
+  for (const st of shiftStates) {
+    if (st.stage !== 'loading' && st.stage !== 'unloading') continue;
+    if (!Number.isFinite(st.stageStartedAtMs) || st.stageStartedAtMs <= 0) continue;
+    const elapsedMs = Math.max(0, nowMs - st.stageStartedAtMs);
+    if (elapsedMs < thresholdMs) continue;
+
+    const veh = vehicles.find((v) => v.id === st.vehicleId);
+    if (!veh) continue;
+    const totalMins = Math.floor(elapsedMs / 60000);
+    const hrs = Math.floor(totalMins / 60);
+    const mins = totalMins % 60;
+    const durationText = isAr
+      ? `${hrs} س${mins > 0 ? ` و${mins} د` : ''}`
+      : `${hrs}h${mins > 0 ? ` ${mins}m` : ''}`;
+    const stageName =
+      st.stage === 'loading'
+        ? isAr
+          ? 'على الرصيف (في الشحن)'
+          : 'loading at berth'
+        : isAr
+          ? 'عند العميل (في التفريغ)'
+          : 'unloading at destination';
+    const placeInfo =
+      st.stage === 'loading'
+        ? [st.cargo, st.berth].filter(Boolean).join(' · ')
+        : [st.destination, st.cargo].filter(Boolean).join(' · ');
+
+    alerts.push({
+      id: `shift-wait-${veh.id}-${st.stage}`,
+      category: 'shift',
+      severity: elapsedMs >= thresholdMs * 1.5 ? 'critical' : 'warning',
+      title: isAr
+        ? `تأخير ${stageName} — ${veh.code} (${durationText})`
+        : `Extended wait (${stageName}) — ${veh.code} (${durationText})`,
+      message: isAr
+        ? `${st.driverName ? `السائق: ${st.driverName}` : 'بدون سائق محدد'}${placeInfo ? ` · ${placeInfo}` : ''}. تجاوزت حد ${shiftDelayThresholdHours} ساعات.`
+        : `${st.driverName ? `Driver: ${st.driverName}` : 'No driver assigned'}${placeInfo ? ` · ${placeInfo}` : ''}. Exceeded ${shiftDelayThresholdHours}h threshold.`,
+      meta: veh.plate || undefined,
+      actionType: 'navigate',
+      actionLabel: isAr ? 'فتح دفتر التوزيعات' : 'Open Daily Distribution',
+      targetPage: 'dailyDistribution',
+    });
   }
 
   const rank: Record<SmartAlertSeverity, number> = {

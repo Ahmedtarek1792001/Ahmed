@@ -268,4 +268,25 @@
     background: #ffffff !important;
     color: #000000 !important;
   }
+
+  .distribution-print-sheet {
+    display: block !important;
+    width: 100% !important;
+    max-width: 100% !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+
+  .distribution-print-client-block {
+    break-inside: avoid;
+    page-break-inside: avoid;
+  }
+
+  .notebook-statement-grid {
+    display: grid !important;
+    grid-template-columns: repeat(2, minmax(0, 1fr)) !important;
+    gap: 10px !important;
+  }
 }

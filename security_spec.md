@@ -19,6 +19,8 @@
    - `Trip.date` and `WeeklyTripRecord.date` match `^[0-9]{4}-[0-9]{2}-[0-9]{2}$` (`size() == 10`).
    - `WeeklyTripRecord` enforces non-empty bounded strings (`truckCode` 1..40, `driverName` 1..80, `distribution` 1..120), immutable `createdBy`/`createdAt`, and `updatedAt == request.time`.
    - `SavedDriverLicense` stores only compact metadata (`driverName` 1..100, `nationalId` <= 25, `vehiclePlate` <= 40, `trailerPlate` <= 40, `truckCode` <= 30, `company` in `['manasek', 'bustan']`, `notes` <= 160) and bounded ASCII photo hash fingerprints (`photoFingerprints` list `<= 8`, zero raw images in Firestore).
+   - `ShiftVehicleState` binds `{vehicleId}` to `vehicleId`, validates `stage` in `['yard', 'loading', 'transit', 'unloading', 'maintenance']`, `shift` in `['morning', 'night']`, bounded text fields, non-negative numeric `stageStartedAtMs`, and `updatedAt == request.time`.
+   - `FleetClient`, `DailyDistributionLedger`, `DistributionGroup`, `DistributionItem`, and `DistributionHistoryEntry` enforce workspace scoping (`workspaceId`, `ownerId`, bounded `authorizedUids`), strict field allowlists (including optional `DistributionGroup.cargoType` <= 100), valid date format `^[0-9]{4}-[0-9]{2}-[0-9]{2}$`, `DistributionStatus` enum (`loading_vessel`, `en_route`, `unloading`, `returning`), bounded strings/numbers, immutable `createdBy`/`createdAt`, and strictly append-only `distributionHistory` (no client deletion or mutation of historical entries).
 
 ## 2. The "Dirty Dozen" Adversarial Payloads
 Every payload below MUST receive `PERMISSION_DENIED`:

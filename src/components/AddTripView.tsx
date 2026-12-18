@@ -24,6 +24,7 @@ import {
   ShiftType,
   Trip,
   TripPoints,
+  TripPrefillDraft,
   Vehicle,
 } from '../types/fleet';
 import { getTranslation } from '../i18n/translations';
@@ -50,6 +51,8 @@ interface AddTripViewProps {
   catalogItems?: CatalogItem[];
   preselectedTruckId: string;
   onClearPreselectedTruck: () => void;
+  prefillDraft?: TripPrefillDraft | null;
+  onClearPrefillDraft?: () => void;
   onAddTrip: (input: {
     truckId: string;
     driverName: string;
@@ -75,6 +78,8 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
   catalogItems = [],
   preselectedTruckId,
   onClearPreselectedTruck,
+  prefillDraft,
+  onClearPrefillDraft,
   onAddTrip,
 }) => {
   const t = useCallback(
@@ -202,6 +207,19 @@ export const AddTripView: React.FC<AddTripViewProps> = ({
     },
     [destinationLookup]
   );
+
+  useEffect(() => {
+    if (!prefillDraft) return;
+    setTruckId(prefillDraft.truckId || '');
+    setTruckSearch('');
+    setDriverName(prefillDraft.driverName || '');
+    setCargo(prefillDraft.cargo || '');
+    setItem(prefillDraft.item || '');
+    setBerth(prefillDraft.berth || '');
+    handleDestinationChange(prefillDraft.destination || '');
+    setShift(prefillDraft.shift || 'morning');
+    onClearPrefillDraft?.();
+  }, [prefillDraft, onClearPrefillDraft, handleDestinationChange]);
 
   const matchCatalogName = useCallback(
     (rawVal: string, candidates: string[]): string => {

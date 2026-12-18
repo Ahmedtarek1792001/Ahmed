@@ -17,12 +17,20 @@ import {
   AuthorizationCompany,
   CatalogCategory,
   CatalogItem,
+  DailyDistributionLedger,
+  DistributionGroup,
+  DistributionHistoryEntry,
+  DistributionItem,
+  DistributionStatus,
   Driver,
   DriverAuthorization,
+  FleetClient,
   InternalStorageRecord,
   normalizeTripPoints,
   SavedDriverLicense,
+  ShiftStage,
   ShiftType,
+  ShiftVehicleState,
   Trip,
   Vehicle,
   VehicleStatus,
@@ -386,7 +394,13 @@ export function subscribeWorkspaceData(
   onWeeklyTrips?: (records: WeeklyTripRecord[]) => void,
   onCatalogItems?: (items: CatalogItem[]) => void,
   onAuthorizations?: (items: DriverAuthorization[]) => void,
-  onSavedLicenses?: (items: SavedDriverLicense[]) => void
+  onSavedLicenses?: (items: SavedDriverLicense[]) => void,
+  onShiftStates?: (items: ShiftVehicleState[]) => void,
+  onClients?: (items: FleetClient[]) => void,
+  onDailyLedgers?: (items: DailyDistributionLedger[]) => void,
+  onDistributionGroups?: (items: DistributionGroup[]) => void,
+  onDistributionItems?: (items: DistributionItem[]) => void,
+  onDistributionHistory?: (items: DistributionHistoryEntry[]) => void
 ): () => void {
   const handleListenerError = (
     err: unknown,
@@ -754,6 +768,377 @@ export function subscribeWorkspaceData(
     (err) => handleListenerError(err, OperationType.LIST, savedLicensesPath)
   );
 
+  const shiftStatesPath = `workspaces/${workspaceId}/shiftStates`;
+  const unsubShiftStates = onSnapshot(
+    query(
+      collection(db, shiftStatesPath),
+      where('authorizedUids', 'array-contains', uid)
+    ),
+    (snap) => {
+      const list: ShiftVehicleState[] = snap.docs.map((d) => {
+        const data = d.data();
+        const rawStage = String(data.stage ?? 'yard');
+        const stage: ShiftStage =
+          rawStage === 'loading' ||
+          rawStage === 'transit' ||
+          rawStage === 'unloading' ||
+          rawStage === 'maintenance'
+            ? rawStage
+            : 'yard';
+        const nextAssignment = clampStr(
+          typeof data.nextAssignment === 'string' ? data.nextAssignment : '',
+          160
+        );
+        const notes = clampStr(
+          typeof data.notes === 'string' ? data.notes : '',
+          160
+        );
+        const updatedByName = clampStr(
+          typeof data.updatedByName === 'string' ? data.updatedByName : '',
+          80
+        );
+        return {
+          id: d.id,
+          vehicleId: clampStr(
+            typeof data.vehicleId === 'string' ? data.vehicleId : d.id,
+            128
+          ),
+          stage,
+          driverName: clampStr(
+            typeof data.driverName === 'string' ? data.driverName : '',
+            80
+          ),
+          cargo: clampStr(
+            typeof data.cargo === 'string' ? data.cargo : '',
+            100
+          ),
+          item: clampStr(
+            typeof data.item === 'string' ? data.item : '',
+            100
+          ),
+          berth: clampStr(
+            typeof data.berth === 'string' ? data.berth : '',
+            60
+          ),
+          destination: clampStr(
+            typeof data.destination === 'string' ? data.destination : '',
+            100
+          ),
+          shift: (data.shift === 'night' ? 'night' : 'morning') as ShiftType,
+          stageStartedAtMs:
+            typeof data.stageStartedAtMs === 'number' &&
+            Number.isFinite(data.stageStartedAtMs) &&
+            data.stageStartedAtMs >= 0
+              ? Math.min(data.stageStartedAtMs, 9999999999999)
+              : Date.now(),
+          ...(nextAssignment ? { nextAssignment } : {}),
+          ...(notes ? { notes } : {}),
+          ...(updatedByName ? { updatedByName } : {}),
+        };
+      });
+      onShiftStates?.(list);
+    },
+    (err) => handleListenerError(err, OperationType.LIST, shiftStatesPath)
+  );
+
+  const clientsPath = `workspaces/${workspaceId}/clients`;
+  const unsubClients = onSnapshot(
+    query(
+      collection(db, clientsPath),
+      where('authorizedUids', 'array-contains', uid)
+    ),
+    (snap) => {
+      const list: FleetClient[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const createdAtMs =
+            data.createdAt &&
+            typeof data.createdAt === 'object' &&
+            typeof data.createdAt.toMillis === 'function'
+              ? (data.createdAt.toMillis() as number)
+              : 0;
+          const updatedAtMs =
+            data.updatedAt &&
+            typeof data.updatedAt === 'object' &&
+            typeof data.updatedAt.toMillis === 'function'
+              ? (data.updatedAt.toMillis() as number)
+              : 0;
+          const notes = clampStr(
+            typeof data.notes === 'string' ? data.notes : '',
+            200
+          );
+          return {
+            id: d.id,
+            name: String(data.name ?? ''),
+            ...(notes ? { notes } : {}),
+            createdByName: clampStr(
+              typeof data.createdByName === 'string' ? data.createdByName : '',
+              80
+            ),
+            updatedByName: clampStr(
+              typeof data.updatedByName === 'string' ? data.updatedByName : '',
+              80
+            ),
+            createdAtMs,
+            updatedAtMs,
+          };
+        })
+        .sort((a, b) => a.name.localeCompare(b.name, 'ar'));
+      onClients?.(list);
+    },
+    (err) => handleListenerError(err, OperationType.LIST, clientsPath)
+  );
+
+  const dailyLedgersPath = `workspaces/${workspaceId}/dailyLedgers`;
+  const unsubDailyLedgers = onSnapshot(
+    query(
+      collection(db, dailyLedgersPath),
+      where('authorizedUids', 'array-contains', uid)
+    ),
+    (snap) => {
+      const list: DailyDistributionLedger[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const createdAtMs =
+            data.createdAt &&
+            typeof data.createdAt === 'object' &&
+            typeof data.createdAt.toMillis === 'function'
+              ? (data.createdAt.toMillis() as number)
+              : 0;
+          const updatedAtMs =
+            data.updatedAt &&
+            typeof data.updatedAt === 'object' &&
+            typeof data.updatedAt.toMillis === 'function'
+              ? (data.updatedAt.toMillis() as number)
+              : 0;
+          const notes = clampStr(
+            typeof data.notes === 'string' ? data.notes : '',
+            300
+          );
+          const copiedFromDate = clampLicenseDate(
+            typeof data.copiedFromDate === 'string' ? data.copiedFromDate : ''
+          );
+          return {
+            id: d.id,
+            date: String(data.date ?? d.id),
+            ...(notes ? { notes } : {}),
+            ...(copiedFromDate ? { copiedFromDate } : {}),
+            createdByName: clampStr(
+              typeof data.createdByName === 'string' ? data.createdByName : '',
+              80
+            ),
+            updatedByName: clampStr(
+              typeof data.updatedByName === 'string' ? data.updatedByName : '',
+              80
+            ),
+            createdAtMs,
+            updatedAtMs,
+          };
+        })
+        .sort((a, b) => b.date.localeCompare(a.date));
+      onDailyLedgers?.(list);
+    },
+    (err) => handleListenerError(err, OperationType.LIST, dailyLedgersPath)
+  );
+
+  const distGroupsPath = `workspaces/${workspaceId}/distributionGroups`;
+  const unsubDistGroups = onSnapshot(
+    query(
+      collection(db, distGroupsPath),
+      where('authorizedUids', 'array-contains', uid)
+    ),
+    (snap) => {
+      const list: DistributionGroup[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const createdAtMs =
+            data.createdAt &&
+            typeof data.createdAt === 'object' &&
+            typeof data.createdAt.toMillis === 'function'
+              ? (data.createdAt.toMillis() as number)
+              : 0;
+          const updatedAtMs =
+            data.updatedAt &&
+            typeof data.updatedAt === 'object' &&
+            typeof data.updatedAt.toMillis === 'function'
+              ? (data.updatedAt.toMillis() as number)
+              : 0;
+          const cargoType = clampStr(
+            typeof data.cargoType === 'string' ? data.cargoType : '',
+            100
+          );
+          const notes = clampStr(
+            typeof data.notes === 'string' ? data.notes : '',
+            240
+          );
+          return {
+            id: d.id,
+            date: String(data.date ?? ''),
+            clientId: String(data.clientId ?? ''),
+            clientName: String(data.clientName ?? ''),
+            ...(cargoType ? { cargoType } : {}),
+            orderIndex: Math.max(0, Number(data.orderIndex) || 0),
+            ...(notes ? { notes } : {}),
+            createdByName: clampStr(
+              typeof data.createdByName === 'string' ? data.createdByName : '',
+              80
+            ),
+            updatedByName: clampStr(
+              typeof data.updatedByName === 'string' ? data.updatedByName : '',
+              80
+            ),
+            createdAtMs,
+            updatedAtMs,
+          };
+        })
+        .sort((a, b) => {
+          const dateCmp = b.date.localeCompare(a.date);
+          if (dateCmp !== 0) return dateCmp;
+          if (a.orderIndex !== b.orderIndex) return a.orderIndex - b.orderIndex;
+          return (a.createdAtMs ?? 0) - (b.createdAtMs ?? 0);
+        });
+      onDistributionGroups?.(list);
+    },
+    (err) => handleListenerError(err, OperationType.LIST, distGroupsPath)
+  );
+
+  const distItemsPath = `workspaces/${workspaceId}/distributionItems`;
+  const unsubDistItems = onSnapshot(
+    query(
+      collection(db, distItemsPath),
+      where('authorizedUids', 'array-contains', uid)
+    ),
+    (snap) => {
+      const list: DistributionItem[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const rawStatus = String(data.status ?? 'loading_vessel');
+          const status: DistributionStatus =
+            rawStatus === 'en_route' ||
+            rawStatus === 'unloading' ||
+            rawStatus === 'returning'
+              ? rawStatus
+              : 'loading_vessel';
+          const trailerPlate = clampStr(
+            typeof data.trailerPlate === 'string' ? data.trailerPlate : '',
+            40
+          );
+          const notes = clampStr(
+            typeof data.notes === 'string' ? data.notes : '',
+            240
+          );
+          const createdAtMs =
+            data.createdAt &&
+            typeof data.createdAt === 'object' &&
+            typeof data.createdAt.toMillis === 'function'
+              ? (data.createdAt.toMillis() as number)
+              : 0;
+          const updatedAtMs =
+            data.updatedAt &&
+            typeof data.updatedAt === 'object' &&
+            typeof data.updatedAt.toMillis === 'function'
+              ? (data.updatedAt.toMillis() as number)
+              : 0;
+          return {
+            id: d.id,
+            date: String(data.date ?? ''),
+            groupId: String(data.groupId ?? ''),
+            clientId: String(data.clientId ?? ''),
+            clientName: String(data.clientName ?? ''),
+            driverId: String(data.driverId ?? ''),
+            driverName: String(data.driverName ?? ''),
+            vehicleId: String(data.vehicleId ?? ''),
+            vehicleCode: String(data.vehicleCode ?? ''),
+            vehiclePlate: String(data.vehiclePlate ?? ''),
+            ...(trailerPlate ? { trailerPlate } : {}),
+            status,
+            statusStartedAtMs: Math.max(0, Number(data.statusStartedAtMs) || 0),
+            unloadingStartedAtMs: Math.max(
+              0,
+              Number(data.unloadingStartedAtMs) || 0
+            ),
+            unloadingTotalMs: Math.max(0, Number(data.unloadingTotalMs) || 0),
+            orderIndex: Math.max(0, Number(data.orderIndex) || 0),
+            ...(notes ? { notes } : {}),
+            createdByName: clampStr(
+              typeof data.createdByName === 'string' ? data.createdByName : '',
+              80
+            ),
+            updatedByName: clampStr(
+              typeof data.updatedByName === 'string' ? data.updatedByName : '',
+              80
+            ),
+            createdAtMs,
+            updatedAtMs,
+          };
+        })
+        .sort((a, b) => {
+          if (a.orderIndex !== b.orderIndex) return a.orderIndex - b.orderIndex;
+          return (a.createdAtMs ?? 0) - (b.createdAtMs ?? 0);
+        });
+      onDistributionItems?.(list);
+    },
+    (err) => handleListenerError(err, OperationType.LIST, distItemsPath)
+  );
+
+  const distHistoryPath = `workspaces/${workspaceId}/distributionHistory`;
+  const unsubDistHistory = onSnapshot(
+    query(
+      collection(db, distHistoryPath),
+      where('authorizedUids', 'array-contains', uid)
+    ),
+    (snap) => {
+      const list: DistributionHistoryEntry[] = snap.docs
+        .map((d) => {
+          const data = d.data();
+          const rawFrom = String(data.fromStatus ?? '');
+          const fromStatus: DistributionStatus | '' =
+            rawFrom === 'loading_vessel' ||
+            rawFrom === 'en_route' ||
+            rawFrom === 'unloading' ||
+            rawFrom === 'returning'
+              ? rawFrom
+              : '';
+          const rawTo = String(data.toStatus ?? 'loading_vessel');
+          const toStatus: DistributionStatus =
+            rawTo === 'en_route' ||
+            rawTo === 'unloading' ||
+            rawTo === 'returning'
+              ? rawTo
+              : 'loading_vessel';
+          const notes = clampStr(
+            typeof data.notes === 'string' ? data.notes : '',
+            240
+          );
+          return {
+            id: d.id,
+            date: String(data.date ?? ''),
+            itemId: String(data.itemId ?? ''),
+            groupId: String(data.groupId ?? ''),
+            clientId: String(data.clientId ?? ''),
+            clientName: String(data.clientName ?? ''),
+            vehicleId: String(data.vehicleId ?? ''),
+            vehicleCode: String(data.vehicleCode ?? ''),
+            vehiclePlate: String(data.vehiclePlate ?? ''),
+            driverName: String(data.driverName ?? ''),
+            fromStatus,
+            toStatus,
+            durationMs: Math.max(0, Number(data.durationMs) || 0),
+            changedAtMs: Math.max(0, Number(data.changedAtMs) || 0),
+            changedByName: clampStr(
+              typeof data.changedByName === 'string' ? data.changedByName : '',
+              80
+            ),
+            changedByUid: String(data.changedByUid ?? ''),
+            ...(notes ? { notes } : {}),
+          };
+        })
+        .sort((a, b) => b.changedAtMs - a.changedAtMs);
+      onDistributionHistory?.(list);
+    },
+    (err) => handleListenerError(err, OperationType.LIST, distHistoryPath)
+  );
+
   return () => {
     unsubWs();
     unsubVehicles();
@@ -764,6 +1149,12 @@ export function subscribeWorkspaceData(
     unsubCatalogItems();
     unsubAuthorizations();
     unsubSavedLicenses();
+    unsubShiftStates();
+    unsubClients();
+    unsubDailyLedgers();
+    unsubDistGroups();
+    unsubDistItems();
+    unsubDistHistory();
   };
 }
 
@@ -1669,6 +2060,69 @@ export async function deleteSavedLicenseDoc(
   }
 }
 
+export async function upsertShiftVehicleStateDoc(
+  ws: WorkspaceInfo,
+  state: ShiftVehicleState,
+  existsOnServer: boolean
+): Promise<void> {
+  const safeVehicleId = toSafeFirestoreId(state.vehicleId || state.id);
+  const path = `workspaces/${ws.id}/shiftStates/${safeVehicleId}`;
+  const clampedStartedAt =
+    Number.isFinite(state.stageStartedAtMs) && state.stageStartedAtMs >= 0
+      ? Math.min(Math.round(state.stageStartedAtMs), 9999999999999)
+      : Date.now();
+  const mutableFields: Record<string, unknown> = {
+    stage: state.stage,
+    driverName: clampStr(state.driverName, 80),
+    cargo: clampStr(state.cargo, 100),
+    item: clampStr(state.item, 100),
+    berth: clampStr(state.berth, 60),
+    destination: clampStr(state.destination, 100),
+    shift: state.shift === 'night' ? 'night' : 'morning',
+    stageStartedAtMs: clampedStartedAt,
+    nextAssignment: clampStr(state.nextAssignment, 160),
+    notes: clampStr(state.notes, 160),
+    updatedByName: clampStr(state.updatedByName, 80),
+    updatedAt: serverTimestamp(),
+  };
+
+  try {
+    if (existsOnServer) {
+      await updateDoc(
+        doc(db, 'workspaces', ws.id, 'shiftStates', safeVehicleId),
+        mutableFields
+      );
+    } else {
+      await setDoc(doc(db, 'workspaces', ws.id, 'shiftStates', safeVehicleId), {
+        workspaceId: ws.id,
+        ownerId: ws.ownerId,
+        authorizedUids: ws.authorizedUids,
+        vehicleId: safeVehicleId,
+        ...mutableFields,
+      });
+    }
+  } catch (error) {
+    handleFirestoreError(
+      error,
+      existsOnServer ? OperationType.UPDATE : OperationType.CREATE,
+      path
+    );
+  }
+}
+
+export async function deleteShiftVehicleStateDoc(
+  wsId: string,
+  vehicleId: string
+): Promise<void> {
+  const safeVehicleId = toSafeFirestoreId(vehicleId);
+  const path = `workspaces/${wsId}/shiftStates/${safeVehicleId}`;
+  try {
+    await deleteDoc(doc(db, 'workspaces', wsId, 'shiftStates', safeVehicleId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
 export async function updateWorkspaceMembersBatch(
   ws: WorkspaceInfo,
   nextAuthorizedUids: string[],
@@ -1679,7 +2133,13 @@ export async function updateWorkspaceMembersBatch(
   weeklyTrips: WeeklyTripRecord[] = [],
   catalogItems: CatalogItem[] = [],
   authorizations: DriverAuthorization[] = [],
-  savedLicenses: SavedDriverLicense[] = []
+  savedLicenses: SavedDriverLicense[] = [],
+  shiftStates: ShiftVehicleState[] = [],
+  clients: FleetClient[] = [],
+  dailyLedgers: DailyDistributionLedger[] = [],
+  distributionGroups: DistributionGroup[] = [],
+  distributionItems: DistributionItem[] = [],
+  distributionHistory: DistributionHistoryEntry[] = []
 ): Promise<void> {
   const uniqueUids = [
     ws.ownerId,
@@ -1772,6 +2232,59 @@ export async function updateWorkspaceMembersBatch(
       batch.update(doc(db, 'workspaces', ws.id, 'savedLicenses', lic.id), {
         authorizedUids: uniqueUids,
         updatedAt: serverTimestamp(),
+      });
+      count++;
+      await commitIfFull();
+    }
+
+    for (const st of shiftStates) {
+      batch.update(doc(db, 'workspaces', ws.id, 'shiftStates', st.id), {
+        authorizedUids: uniqueUids,
+        updatedAt: serverTimestamp(),
+      });
+      count++;
+      await commitIfFull();
+    }
+
+    for (const c of clients) {
+      batch.update(doc(db, 'workspaces', ws.id, 'clients', c.id), {
+        authorizedUids: uniqueUids,
+        updatedAt: serverTimestamp(),
+      });
+      count++;
+      await commitIfFull();
+    }
+
+    for (const ledger of dailyLedgers) {
+      batch.update(doc(db, 'workspaces', ws.id, 'dailyLedgers', ledger.id), {
+        authorizedUids: uniqueUids,
+        updatedAt: serverTimestamp(),
+      });
+      count++;
+      await commitIfFull();
+    }
+
+    for (const grp of distributionGroups) {
+      batch.update(doc(db, 'workspaces', ws.id, 'distributionGroups', grp.id), {
+        authorizedUids: uniqueUids,
+        updatedAt: serverTimestamp(),
+      });
+      count++;
+      await commitIfFull();
+    }
+
+    for (const item of distributionItems) {
+      batch.update(doc(db, 'workspaces', ws.id, 'distributionItems', item.id), {
+        authorizedUids: uniqueUids,
+        updatedAt: serverTimestamp(),
+      });
+      count++;
+      await commitIfFull();
+    }
+
+    for (const entry of distributionHistory) {
+      batch.update(doc(db, 'workspaces', ws.id, 'distributionHistory', entry.id), {
+        authorizedUids: uniqueUids,
       });
       count++;
       await commitIfFull();
@@ -2886,5 +3399,657 @@ export async function saveSiteBranding(input: {
     });
   } catch (error) {
     handleFirestoreError(error, OperationType.WRITE, BRANDING_DOC_PATH);
+  }
+}
+
+// =========================
+// Clients & Daily Fleet Distribution CRUD
+// =========================
+
+function clampMs(val: number): number {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.min(9999999999999, Math.round(num));
+}
+
+function clampOrderIndex(val: number): number {
+  const num = Number(val);
+  if (!Number.isFinite(num) || num < 0) return 0;
+  return Math.min(10000, Math.round(num));
+}
+
+function clampDistDate(val: string | undefined): string {
+  const trimmed = String(val ?? '').trim();
+  return /^[0-9]{4}-[0-9]{2}-[0-9]{2}$/.test(trimmed)
+    ? trimmed
+    : getLocalDateString();
+}
+
+export async function createClientDoc(
+  ws: WorkspaceInfo,
+  uid: string,
+  actorName: string,
+  client: FleetClient
+): Promise<void> {
+  const safeId = toSafeFirestoreId(client.id);
+  const path = `workspaces/${ws.id}/clients/${safeId}`;
+  const cleanActor = clampStr(actorName, 80) || 'Supervisor';
+  try {
+    await setDoc(doc(db, 'workspaces', ws.id, 'clients', safeId), {
+      workspaceId: ws.id,
+      ownerId: ws.ownerId,
+      authorizedUids: ws.authorizedUids,
+      name: clampStr(client.name, 120) || '-',
+      notes: clampStr(client.notes, 200),
+      createdBy: uid,
+      createdByName: cleanActor,
+      updatedByName: cleanActor,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateClientDoc(
+  wsId: string,
+  clientId: string,
+  actorName: string,
+  patch: Partial<FleetClient>
+): Promise<void> {
+  const safeId = toSafeFirestoreId(clientId);
+  const path = `workspaces/${wsId}/clients/${safeId}`;
+  const payload: Record<string, unknown> = {
+    updatedByName: clampStr(actorName, 80) || 'Supervisor',
+    updatedAt: serverTimestamp(),
+  };
+  if (patch.name !== undefined) payload.name = clampStr(patch.name, 120) || '-';
+  if (patch.notes !== undefined) payload.notes = clampStr(patch.notes, 200);
+  try {
+    await updateDoc(doc(db, 'workspaces', wsId, 'clients', safeId), payload);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteClientDoc(
+  wsId: string,
+  clientId: string
+): Promise<void> {
+  const safeId = toSafeFirestoreId(clientId);
+  const path = `workspaces/${wsId}/clients/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'workspaces', wsId, 'clients', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function importClientsBatch(
+  ws: WorkspaceInfo,
+  uid: string,
+  actorName: string,
+  newClients: FleetClient[]
+): Promise<void> {
+  if (newClients.length === 0) return;
+  const path = `workspaces/${ws.id}/clients`;
+  const cleanActor = clampStr(actorName, 80) || 'Supervisor';
+  try {
+    for (let offset = 0; offset < newClients.length; offset += 400) {
+      const chunk = newClients.slice(offset, offset + 400);
+      const batch = writeBatch(db);
+      for (const client of chunk) {
+        const safeId = toSafeFirestoreId(client.id);
+        batch.set(doc(db, 'workspaces', ws.id, 'clients', safeId), {
+          workspaceId: ws.id,
+          ownerId: ws.ownerId,
+          authorizedUids: ws.authorizedUids,
+          name: clampStr(client.name, 120) || '-',
+          notes: clampStr(client.notes, 200),
+          createdBy: uid,
+          createdByName: cleanActor,
+          updatedByName: cleanActor,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        });
+      }
+      await batch.commit();
+    }
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function createDailyLedgerDoc(
+  ws: WorkspaceInfo,
+  uid: string,
+  actorName: string,
+  ledger: DailyDistributionLedger
+): Promise<void> {
+  const safeDate = clampDistDate(ledger.date);
+  const path = `workspaces/${ws.id}/dailyLedgers/${safeDate}`;
+  const cleanActor = clampStr(actorName, 80) || 'Supervisor';
+  try {
+    await setDoc(doc(db, 'workspaces', ws.id, 'dailyLedgers', safeDate), {
+      workspaceId: ws.id,
+      ownerId: ws.ownerId,
+      authorizedUids: ws.authorizedUids,
+      date: safeDate,
+      notes: clampStr(ledger.notes, 300),
+      copiedFromDate: clampLicenseDate(ledger.copiedFromDate),
+      createdBy: uid,
+      createdByName: cleanActor,
+      updatedByName: cleanActor,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateDailyLedgerDoc(
+  wsId: string,
+  date: string,
+  actorName: string,
+  notes: string
+): Promise<void> {
+  const safeDate = clampDistDate(date);
+  const path = `workspaces/${wsId}/dailyLedgers/${safeDate}`;
+  try {
+    await updateDoc(doc(db, 'workspaces', wsId, 'dailyLedgers', safeDate), {
+      notes: clampStr(notes, 300),
+      updatedByName: clampStr(actorName, 80) || 'Supervisor',
+      updatedAt: serverTimestamp(),
+    });
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function createDistributionGroupDoc(
+  ws: WorkspaceInfo,
+  uid: string,
+  actorName: string,
+  group: DistributionGroup,
+  createLedgerIfMissing = false,
+  newClientToCreate?: FleetClient
+): Promise<void> {
+  const safeId = toSafeFirestoreId(group.id);
+  const safeDate = clampDistDate(group.date);
+  const path = `workspaces/${ws.id}/distributionGroups/${safeId}`;
+  const cleanActor = clampStr(actorName, 80) || 'Supervisor';
+  try {
+    const batch = writeBatch(db);
+    if (newClientToCreate) {
+      const safeClientId = toSafeFirestoreId(newClientToCreate.id);
+      batch.set(doc(db, 'workspaces', ws.id, 'clients', safeClientId), {
+        workspaceId: ws.id,
+        ownerId: ws.ownerId,
+        authorizedUids: ws.authorizedUids,
+        name: clampStr(newClientToCreate.name, 120) || '-',
+        notes: clampStr(newClientToCreate.notes, 200),
+        createdBy: uid,
+        createdByName: cleanActor,
+        updatedByName: cleanActor,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    if (createLedgerIfMissing) {
+      batch.set(doc(db, 'workspaces', ws.id, 'dailyLedgers', safeDate), {
+        workspaceId: ws.id,
+        ownerId: ws.ownerId,
+        authorizedUids: ws.authorizedUids,
+        date: safeDate,
+        notes: '',
+        copiedFromDate: '',
+        createdBy: uid,
+        createdByName: cleanActor,
+        updatedByName: cleanActor,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+    }
+    batch.set(doc(db, 'workspaces', ws.id, 'distributionGroups', safeId), {
+      workspaceId: ws.id,
+      ownerId: ws.ownerId,
+      authorizedUids: ws.authorizedUids,
+      date: safeDate,
+      clientId: toSafeFirestoreId(group.clientId),
+      clientName: clampStr(group.clientName, 120) || '-',
+      cargoType: clampStr(group.cargoType, 100),
+      orderIndex: clampOrderIndex(group.orderIndex),
+      notes: clampStr(group.notes, 240),
+      createdBy: uid,
+      createdByName: cleanActor,
+      updatedByName: cleanActor,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateDistributionGroupDoc(
+  wsId: string,
+  groupId: string,
+  actorName: string,
+  patch: Partial<DistributionGroup>
+): Promise<void> {
+  const safeId = toSafeFirestoreId(groupId);
+  const path = `workspaces/${wsId}/distributionGroups/${safeId}`;
+  const payload: Record<string, unknown> = {
+    updatedByName: clampStr(actorName, 80) || 'Supervisor',
+    updatedAt: serverTimestamp(),
+  };
+  if (patch.clientId !== undefined) {
+    payload.clientId = toSafeFirestoreId(patch.clientId);
+  }
+  if (patch.clientName !== undefined) {
+    payload.clientName = clampStr(patch.clientName, 120) || '-';
+  }
+  if (patch.cargoType !== undefined) {
+    payload.cargoType = clampStr(patch.cargoType, 100);
+  }
+  if (patch.orderIndex !== undefined) {
+    payload.orderIndex = clampOrderIndex(patch.orderIndex);
+  }
+  if (patch.notes !== undefined) payload.notes = clampStr(patch.notes, 240);
+  try {
+    await updateDoc(
+      doc(db, 'workspaces', wsId, 'distributionGroups', safeId),
+      payload
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteDistributionGroupBundle(
+  wsId: string,
+  groupId: string,
+  itemIds: string[]
+): Promise<void> {
+  const safeGroupId = toSafeFirestoreId(groupId);
+  const path = `workspaces/${wsId}/distributionGroups/${safeGroupId}`;
+  try {
+    let batch = writeBatch(db);
+    let count = 0;
+    const commitIfFull = async (force = false) => {
+      if (count >= 400 || (force && count > 0)) {
+        await batch.commit();
+        batch = writeBatch(db);
+        count = 0;
+      }
+    };
+    for (const itemId of itemIds) {
+      batch.delete(
+        doc(db, 'workspaces', wsId, 'distributionItems', toSafeFirestoreId(itemId))
+      );
+      count++;
+      await commitIfFull();
+    }
+    batch.delete(
+      doc(db, 'workspaces', wsId, 'distributionGroups', safeGroupId)
+    );
+    count++;
+    await commitIfFull(true);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function createDistributionItemWithHistoryBatch(
+  ws: WorkspaceInfo,
+  uid: string,
+  actorName: string,
+  item: DistributionItem,
+  initialLog: DistributionHistoryEntry
+): Promise<void> {
+  const safeItemId = toSafeFirestoreId(item.id);
+  const safeLogId = toSafeFirestoreId(initialLog.id);
+  const safeDate = clampDistDate(item.date);
+  const cleanActor = clampStr(actorName, 80) || 'Supervisor';
+  const path = `workspaces/${ws.id}/distributionItems/${safeItemId}`;
+  try {
+    const batch = writeBatch(db);
+    batch.set(doc(db, 'workspaces', ws.id, 'distributionItems', safeItemId), {
+      workspaceId: ws.id,
+      ownerId: ws.ownerId,
+      authorizedUids: ws.authorizedUids,
+      date: safeDate,
+      groupId: toSafeFirestoreId(item.groupId),
+      clientId: toSafeFirestoreId(item.clientId),
+      clientName: clampStr(item.clientName, 120) || '-',
+      driverId: item.driverId ? toSafeFirestoreId(item.driverId) : '',
+      driverName: clampStr(item.driverName, 80) || '-',
+      vehicleId: toSafeFirestoreId(item.vehicleId),
+      vehicleCode: clampStr(item.vehicleCode, 30) || '-',
+      vehiclePlate: clampStr(item.vehiclePlate, 40),
+      trailerPlate: clampStr(item.trailerPlate, 40),
+      status: item.status,
+      statusStartedAtMs: clampMs(item.statusStartedAtMs),
+      unloadingStartedAtMs: clampMs(item.unloadingStartedAtMs),
+      unloadingTotalMs: clampMs(item.unloadingTotalMs),
+      orderIndex: clampOrderIndex(item.orderIndex),
+      notes: clampStr(item.notes, 240),
+      createdBy: uid,
+      createdByName: cleanActor,
+      updatedByName: cleanActor,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'workspaces', ws.id, 'distributionHistory', safeLogId), {
+      workspaceId: ws.id,
+      ownerId: ws.ownerId,
+      authorizedUids: ws.authorizedUids,
+      date: safeDate,
+      itemId: safeItemId,
+      groupId: toSafeFirestoreId(initialLog.groupId),
+      clientId: toSafeFirestoreId(initialLog.clientId),
+      clientName: clampStr(initialLog.clientName, 120) || '-',
+      vehicleId: toSafeFirestoreId(initialLog.vehicleId),
+      vehicleCode: clampStr(initialLog.vehicleCode, 30) || '-',
+      vehiclePlate: clampStr(initialLog.vehiclePlate, 40),
+      driverName: clampStr(initialLog.driverName, 80) || '-',
+      fromStatus: '',
+      toStatus: initialLog.toStatus,
+      durationMs: clampMs(initialLog.durationMs),
+      changedAtMs: clampMs(initialLog.changedAtMs),
+      changedByName: cleanActor,
+      changedByUid: uid,
+      notes: clampStr(initialLog.notes, 240),
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.CREATE, path);
+  }
+}
+
+export async function updateDistributionItemDoc(
+  wsId: string,
+  itemId: string,
+  actorName: string,
+  patch: Partial<DistributionItem>
+): Promise<void> {
+  const safeId = toSafeFirestoreId(itemId);
+  const path = `workspaces/${wsId}/distributionItems/${safeId}`;
+  const payload: Record<string, unknown> = {
+    updatedByName: clampStr(actorName, 80) || 'Supervisor',
+    updatedAt: serverTimestamp(),
+  };
+  if (patch.groupId !== undefined) {
+    payload.groupId = toSafeFirestoreId(patch.groupId);
+  }
+  if (patch.clientId !== undefined) {
+    payload.clientId = toSafeFirestoreId(patch.clientId);
+  }
+  if (patch.clientName !== undefined) {
+    payload.clientName = clampStr(patch.clientName, 120) || '-';
+  }
+  if (patch.driverId !== undefined) {
+    payload.driverId = patch.driverId ? toSafeFirestoreId(patch.driverId) : '';
+  }
+  if (patch.driverName !== undefined) {
+    payload.driverName = clampStr(patch.driverName, 80) || '-';
+  }
+  if (patch.vehicleId !== undefined) {
+    payload.vehicleId = toSafeFirestoreId(patch.vehicleId);
+  }
+  if (patch.vehicleCode !== undefined) {
+    payload.vehicleCode = clampStr(patch.vehicleCode, 30) || '-';
+  }
+  if (patch.vehiclePlate !== undefined) {
+    payload.vehiclePlate = clampStr(patch.vehiclePlate, 40);
+  }
+  if (patch.trailerPlate !== undefined) {
+    payload.trailerPlate = clampStr(patch.trailerPlate, 40);
+  }
+  if (patch.orderIndex !== undefined) {
+    payload.orderIndex = clampOrderIndex(patch.orderIndex);
+  }
+  if (patch.notes !== undefined) {
+    payload.notes = clampStr(patch.notes, 240);
+  }
+  try {
+    await updateDoc(
+      doc(db, 'workspaces', wsId, 'distributionItems', safeId),
+      payload
+    );
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function deleteDistributionItemDoc(
+  wsId: string,
+  itemId: string
+): Promise<void> {
+  const safeId = toSafeFirestoreId(itemId);
+  const path = `workspaces/${wsId}/distributionItems/${safeId}`;
+  try {
+    await deleteDoc(doc(db, 'workspaces', wsId, 'distributionItems', safeId));
+  } catch (error) {
+    handleFirestoreError(error, OperationType.DELETE, path);
+  }
+}
+
+export async function reorderDistributionItemsBatch(
+  wsId: string,
+  actorName: string,
+  updates: Array<{ id: string; orderIndex: number }>
+): Promise<void> {
+  if (updates.length === 0) return;
+  const path = `workspaces/${wsId}/distributionItems`;
+  const cleanActor = clampStr(actorName, 80) || 'Supervisor';
+  try {
+    const batch = writeBatch(db);
+    for (const u of updates) {
+      batch.update(
+        doc(db, 'workspaces', wsId, 'distributionItems', toSafeFirestoreId(u.id)),
+        {
+          orderIndex: clampOrderIndex(u.orderIndex),
+          updatedByName: cleanActor,
+          updatedAt: serverTimestamp(),
+        }
+      );
+    }
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.UPDATE, path);
+  }
+}
+
+export async function changeDistributionItemStatusBatch(
+  ws: WorkspaceInfo,
+  uid: string,
+  actorName: string,
+  item: DistributionItem,
+  nextStatus: DistributionStatus,
+  nowMs: number,
+  nextUnloadingStartedAtMs: number,
+  nextUnloadingTotalMs: number,
+  logEntry: DistributionHistoryEntry
+): Promise<void> {
+  const safeItemId = toSafeFirestoreId(item.id);
+  const safeLogId = toSafeFirestoreId(logEntry.id);
+  const safeDate = clampDistDate(item.date);
+  const cleanActor = clampStr(actorName, 80) || 'Supervisor';
+  const path = `workspaces/${ws.id}/distributionItems/${safeItemId}`;
+  try {
+    const batch = writeBatch(db);
+    batch.update(doc(db, 'workspaces', ws.id, 'distributionItems', safeItemId), {
+      status: nextStatus,
+      statusStartedAtMs: clampMs(nowMs),
+      unloadingStartedAtMs: clampMs(nextUnloadingStartedAtMs),
+      unloadingTotalMs: clampMs(nextUnloadingTotalMs),
+      updatedByName: cleanActor,
+      updatedAt: serverTimestamp(),
+    });
+    batch.set(doc(db, 'workspaces', ws.id, 'distributionHistory', safeLogId), {
+      workspaceId: ws.id,
+      ownerId: ws.ownerId,
+      authorizedUids: ws.authorizedUids,
+      date: safeDate,
+      itemId: safeItemId,
+      groupId: toSafeFirestoreId(item.groupId),
+      clientId: toSafeFirestoreId(item.clientId),
+      clientName: clampStr(item.clientName, 120) || '-',
+      vehicleId: toSafeFirestoreId(item.vehicleId),
+      vehicleCode: clampStr(item.vehicleCode, 30) || '-',
+      vehiclePlate: clampStr(item.vehiclePlate, 40),
+      driverName: clampStr(item.driverName, 80) || '-',
+      fromStatus: logEntry.fromStatus,
+      toStatus: nextStatus,
+      durationMs: clampMs(logEntry.durationMs),
+      changedAtMs: clampMs(nowMs),
+      changedByName: cleanActor,
+      changedByUid: uid,
+      notes: clampStr(logEntry.notes, 240),
+      createdAt: serverTimestamp(),
+    });
+    await batch.commit();
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
+  }
+}
+
+export async function copyPreviousDayDistributionsBatch(
+  ws: WorkspaceInfo,
+  uid: string,
+  actorName: string,
+  targetDate: string,
+  sourceDate: string,
+  targetLedgerExists: boolean,
+  newGroups: DistributionGroup[],
+  newItems: DistributionItem[],
+  newLogs: DistributionHistoryEntry[]
+): Promise<void> {
+  const safeTargetDate = clampDistDate(targetDate);
+  const safeSourceDate = clampDistDate(sourceDate);
+  const cleanActor = clampStr(actorName, 80) || 'Supervisor';
+  const path = `workspaces/${ws.id}/dailyLedgers/${safeTargetDate}`;
+  try {
+    let batch = writeBatch(db);
+    let count = 0;
+    const commitIfFull = async (force = false) => {
+      if (count >= 400 || (force && count > 0)) {
+        await batch.commit();
+        batch = writeBatch(db);
+        count = 0;
+      }
+    };
+
+    if (!targetLedgerExists) {
+      batch.set(
+        doc(db, 'workspaces', ws.id, 'dailyLedgers', safeTargetDate),
+        {
+          workspaceId: ws.id,
+          ownerId: ws.ownerId,
+          authorizedUids: ws.authorizedUids,
+          date: safeTargetDate,
+          notes: '',
+          copiedFromDate: safeSourceDate,
+          createdBy: uid,
+          createdByName: cleanActor,
+          updatedByName: cleanActor,
+          createdAt: serverTimestamp(),
+          updatedAt: serverTimestamp(),
+        }
+      );
+      count++;
+      await commitIfFull();
+    }
+
+    for (const grp of newGroups) {
+      const safeGid = toSafeFirestoreId(grp.id);
+      batch.set(doc(db, 'workspaces', ws.id, 'distributionGroups', safeGid), {
+        workspaceId: ws.id,
+        ownerId: ws.ownerId,
+        authorizedUids: ws.authorizedUids,
+        date: safeTargetDate,
+        clientId: toSafeFirestoreId(grp.clientId),
+        clientName: clampStr(grp.clientName, 120) || '-',
+        cargoType: clampStr(grp.cargoType, 100),
+        orderIndex: clampOrderIndex(grp.orderIndex),
+        notes: clampStr(grp.notes, 240),
+        createdBy: uid,
+        createdByName: cleanActor,
+        updatedByName: cleanActor,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      count++;
+      await commitIfFull();
+    }
+
+    for (const item of newItems) {
+      const safeItemId = toSafeFirestoreId(item.id);
+      batch.set(doc(db, 'workspaces', ws.id, 'distributionItems', safeItemId), {
+        workspaceId: ws.id,
+        ownerId: ws.ownerId,
+        authorizedUids: ws.authorizedUids,
+        date: safeTargetDate,
+        groupId: toSafeFirestoreId(item.groupId),
+        clientId: toSafeFirestoreId(item.clientId),
+        clientName: clampStr(item.clientName, 120) || '-',
+        driverId: item.driverId ? toSafeFirestoreId(item.driverId) : '',
+        driverName: clampStr(item.driverName, 80) || '-',
+        vehicleId: toSafeFirestoreId(item.vehicleId),
+        vehicleCode: clampStr(item.vehicleCode, 30) || '-',
+        vehiclePlate: clampStr(item.vehiclePlate, 40),
+        trailerPlate: clampStr(item.trailerPlate, 40),
+        status: item.status,
+        statusStartedAtMs: clampMs(item.statusStartedAtMs),
+        unloadingStartedAtMs: clampMs(item.unloadingStartedAtMs),
+        unloadingTotalMs: clampMs(item.unloadingTotalMs),
+        orderIndex: clampOrderIndex(item.orderIndex),
+        notes: clampStr(item.notes, 240),
+        createdBy: uid,
+        createdByName: cleanActor,
+        updatedByName: cleanActor,
+        createdAt: serverTimestamp(),
+        updatedAt: serverTimestamp(),
+      });
+      count++;
+      await commitIfFull();
+    }
+
+    for (const log of newLogs) {
+      const safeLogId = toSafeFirestoreId(log.id);
+      batch.set(doc(db, 'workspaces', ws.id, 'distributionHistory', safeLogId), {
+        workspaceId: ws.id,
+        ownerId: ws.ownerId,
+        authorizedUids: ws.authorizedUids,
+        date: safeTargetDate,
+        itemId: toSafeFirestoreId(log.itemId),
+        groupId: toSafeFirestoreId(log.groupId),
+        clientId: toSafeFirestoreId(log.clientId),
+        clientName: clampStr(log.clientName, 120) || '-',
+        vehicleId: toSafeFirestoreId(log.vehicleId),
+        vehicleCode: clampStr(log.vehicleCode, 30) || '-',
+        vehiclePlate: clampStr(log.vehiclePlate, 40),
+        driverName: clampStr(log.driverName, 80) || '-',
+        fromStatus: '',
+        toStatus: log.toStatus,
+        durationMs: clampMs(log.durationMs),
+        changedAtMs: clampMs(log.changedAtMs),
+        changedByName: cleanActor,
+        changedByUid: uid,
+        notes: clampStr(log.notes, 240),
+        createdAt: serverTimestamp(),
+      });
+      count++;
+      await commitIfFull();
+    }
+
+    await commitIfFull(true);
+  } catch (error) {
+    handleFirestoreError(error, OperationType.WRITE, path);
   }
 }

@@ -982,6 +982,224 @@
         }
       },
       "required": ["companyName", "companySubtitle", "managedByName", "logoDataUrl", "updatedAt"]
+    },
+    "ShiftVehicleState": {
+      "title": "ShiftVehicleState",
+      "description": "Real-time operational stage and dispatch assignment for a truck in the current shift.",
+      "type": "object",
+      "properties": {
+        "workspaceId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "ownerId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "authorizedUids": {
+          "type": "array",
+          "description": "Bounded list of up to 10 authorized UIDs."
+        },
+        "vehicleId": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$"
+        },
+        "stage": {
+          "type": "string",
+          "enum": ["yard", "loading", "transit", "unloading", "maintenance"]
+        },
+        "driverName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "cargo": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "item": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "berth": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 60
+        },
+        "destination": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 100
+        },
+        "shift": {
+          "type": "string",
+          "enum": ["morning", "night"]
+        },
+        "stageStartedAtMs": {
+          "type": "number"
+        },
+        "nextAssignment": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "notes": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 160
+        },
+        "updatedByName": {
+          "type": "string",
+          "minLength": 0,
+          "maxLength": 80
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time"
+        }
+      },
+      "required": [
+        "workspaceId",
+        "ownerId",
+        "authorizedUids",
+        "vehicleId",
+        "stage",
+        "driverName",
+        "cargo",
+        "item",
+        "berth",
+        "destination",
+        "shift",
+        "stageStartedAtMs",
+        "updatedAt"
+      ]
+    },
+    "FleetClient": {
+      "title": "FleetClient",
+      "description": "Registered customer/client linked to daily fleet distributions.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorizedUids": { "type": "array", "description": "Bounded list of up to 10 authorized UIDs." },
+        "name": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 200 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "updatedByName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "ownerId", "authorizedUids", "name", "createdBy", "createdByName", "updatedByName", "createdAt", "updatedAt"]
+    },
+    "DailyDistributionLedger": {
+      "title": "DailyDistributionLedger",
+      "description": "Daily fleet distribution ledger metadata keyed by YYYY-MM-DD.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorizedUids": { "type": "array", "description": "Bounded list of up to 10 authorized UIDs." },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 300 },
+        "copiedFromDate": { "type": "string", "minLength": 0, "maxLength": 10, "pattern": "^(|[0-9]{4}-[0-9]{2}-[0-9]{2})$" },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "updatedByName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "ownerId", "authorizedUids", "date", "createdBy", "createdByName", "updatedByName", "createdAt", "updatedAt"]
+    },
+    "DistributionGroup": {
+      "title": "DistributionGroup",
+      "description": "Client distribution section inside a daily fleet distribution ledger.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorizedUids": { "type": "array", "description": "Bounded list of up to 10 authorized UIDs." },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "cargoType": { "type": "string", "minLength": 0, "maxLength": 100 },
+        "orderIndex": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "updatedByName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "ownerId", "authorizedUids", "date", "clientId", "clientName", "orderIndex", "createdBy", "createdByName", "updatedByName", "createdAt", "updatedAt"]
+    },
+    "DistributionItem": {
+      "title": "DistributionItem",
+      "description": "Assigned driver and vehicle row inside a daily client distribution.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorizedUids": { "type": "array", "description": "Bounded list of up to 10 authorized UIDs." },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "driverId": { "type": "string", "minLength": 0, "maxLength": 128 },
+        "driverName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "vehiclePlate": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "trailerPlate": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "status": { "type": "string", "enum": ["loading_vessel", "en_route", "unloading", "returning"] },
+        "statusStartedAtMs": { "type": "number" },
+        "unloadingStartedAtMs": { "type": "number" },
+        "unloadingTotalMs": { "type": "number" },
+        "orderIndex": { "type": "number" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "createdBy": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "createdByName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "updatedByName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "ownerId", "authorizedUids", "date", "groupId", "clientId", "clientName", "driverId", "driverName", "vehicleId", "vehicleCode", "vehiclePlate", "status", "statusStartedAtMs", "unloadingStartedAtMs", "unloadingTotalMs", "orderIndex", "createdBy", "createdByName", "updatedByName", "createdAt", "updatedAt"]
+    },
+    "DistributionHistoryEntry": {
+      "title": "DistributionHistoryEntry",
+      "description": "Append-only audit log entry tracking every status change and stage duration.",
+      "type": "object",
+      "properties": {
+        "workspaceId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "ownerId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "authorizedUids": { "type": "array", "description": "Bounded list of up to 10 authorized UIDs." },
+        "date": { "type": "string", "minLength": 10, "maxLength": 10, "pattern": "^[0-9]{4}-[0-9]{2}-[0-9]{2}$" },
+        "itemId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "groupId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "clientName": { "type": "string", "minLength": 1, "maxLength": 120 },
+        "vehicleId": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "vehicleCode": { "type": "string", "minLength": 1, "maxLength": 30 },
+        "vehiclePlate": { "type": "string", "minLength": 0, "maxLength": 40 },
+        "driverName": { "type": "string", "minLength": 1, "maxLength": 80 },
+        "fromStatus": { "type": "string", "enum": ["", "loading_vessel", "en_route", "unloading", "returning"] },
+        "toStatus": { "type": "string", "enum": ["loading_vessel", "en_route", "unloading", "returning"] },
+        "durationMs": { "type": "number" },
+        "changedAtMs": { "type": "number" },
+        "changedByName": { "type": "string", "minLength": 0, "maxLength": 80 },
+        "changedByUid": { "type": "string", "minLength": 1, "maxLength": 128, "pattern": "^[a-zA-Z0-9_\\-]+$" },
+        "notes": { "type": "string", "minLength": 0, "maxLength": 240 },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["workspaceId", "ownerId", "authorizedUids", "date", "itemId", "groupId", "clientId", "clientName", "vehicleId", "vehicleCode", "vehiclePlate", "driverName", "fromStatus", "toStatus", "durationMs", "changedAtMs", "changedByName", "changedByUid", "createdAt"]
     }
   },
   "firestore": {
@@ -1020,6 +1238,30 @@
     "/workspaces/{workspaceId}/savedLicenses/{licenseId}": {
       "schema": { "$ref": "#/entities/SavedDriverLicense" },
       "description": "Saved driver license archive records with image hash fingerprints."
+    },
+    "/workspaces/{workspaceId}/shiftStates/{vehicleId}": {
+      "schema": { "$ref": "#/entities/ShiftVehicleState" },
+      "description": "Real-time shift dispatch board state per truck."
+    },
+    "/workspaces/{workspaceId}/clients/{clientId}": {
+      "schema": { "$ref": "#/entities/FleetClient" },
+      "description": "Registered fleet clients for daily distributions."
+    },
+    "/workspaces/{workspaceId}/dailyLedgers/{ledgerDate}": {
+      "schema": { "$ref": "#/entities/DailyDistributionLedger" },
+      "description": "Daily fleet distribution ledger headers keyed by YYYY-MM-DD."
+    },
+    "/workspaces/{workspaceId}/distributionGroups/{groupId}": {
+      "schema": { "$ref": "#/entities/DistributionGroup" },
+      "description": "Client distribution blocks inside daily ledgers."
+    },
+    "/workspaces/{workspaceId}/distributionItems/{itemId}": {
+      "schema": { "$ref": "#/entities/DistributionItem" },
+      "description": "Assigned driver and truck rows inside daily distribution groups."
+    },
+    "/workspaces/{workspaceId}/distributionHistory/{logId}": {
+      "schema": { "$ref": "#/entities/DistributionHistoryEntry" },
+      "description": "Append-only status movement and duration log entries."
     },
     "/workspaces/{workspaceId}/joinRequests/{requesterUid}": {
       "schema": { "$ref": "#/entities/JoinRequest" },

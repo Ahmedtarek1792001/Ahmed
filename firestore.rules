@@ -266,6 +266,186 @@ service cloud.firestore {
         && data.updatedAt is timestamp;
     }
 
+    function isValidShiftState(data, workspaceId, vehicleId) {
+      return data.keys().hasAll([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'vehicleId', 'stage', 'driverName', 'cargo', 'item',
+          'berth', 'destination', 'shift', 'stageStartedAtMs', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'vehicleId', 'stage', 'driverName', 'cargo', 'item',
+          'berth', 'destination', 'shift', 'stageStartedAtMs',
+          'nextAssignment', 'notes', 'updatedByName', 'updatedAt'
+        ])
+        && isValidId(data.workspaceId) && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && isValidAuthorizedUids(data)
+        && isValidId(data.vehicleId) && data.vehicleId == vehicleId
+        && data.stage in ['yard', 'loading', 'transit', 'unloading', 'maintenance']
+        && data.driverName is string && data.driverName.size() <= 80
+        && data.cargo is string && data.cargo.size() <= 100
+        && data.item is string && data.item.size() <= 100
+        && data.berth is string && data.berth.size() <= 60
+        && data.destination is string && data.destination.size() <= 100
+        && data.shift in ['morning', 'night']
+        && data.stageStartedAtMs is number && data.stageStartedAtMs >= 0 && data.stageStartedAtMs <= 9999999999999
+        && (!('nextAssignment' in data) || (data.nextAssignment is string && data.nextAssignment.size() <= 160))
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 160))
+        && (!('updatedByName' in data) || (data.updatedByName is string && data.updatedByName.size() <= 80))
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidFleetClient(data, workspaceId) {
+      return data.keys().hasAll([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'name', 'createdBy', 'createdByName', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'name', 'notes', 'createdBy', 'createdByName', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.workspaceId) && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && isValidAuthorizedUids(data)
+        && data.name is string && data.name.size() >= 1 && data.name.size() <= 120
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 200))
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() <= 80
+        && data.updatedByName is string && data.updatedByName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDailyLedger(data, workspaceId, ledgerDate) {
+      return data.keys().hasAll([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'date', 'createdBy', 'createdByName', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'date', 'notes', 'copiedFromDate',
+          'createdBy', 'createdByName', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.workspaceId) && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && isValidAuthorizedUids(data)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && data.date == ledgerDate
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 300))
+        && (!('copiedFromDate' in data) || (data.copiedFromDate is string && data.copiedFromDate.size() <= 10 && (data.copiedFromDate.size() == 0 || (data.copiedFromDate.size() == 10 && data.copiedFromDate.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')))))
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() <= 80
+        && data.updatedByName is string && data.updatedByName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDistributionGroup(data, workspaceId) {
+      return data.keys().hasAll([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'date', 'clientId', 'clientName', 'orderIndex',
+          'createdBy', 'createdByName', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'date', 'clientId', 'clientName', 'cargoType', 'orderIndex', 'notes',
+          'createdBy', 'createdByName', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.workspaceId) && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && isValidAuthorizedUids(data)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isValidId(data.clientId)
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120
+        && (!('cargoType' in data) || (data.cargoType is string && data.cargoType.size() <= 100))
+        && data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 10000
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 240))
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() <= 80
+        && data.updatedByName is string && data.updatedByName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDistributionItem(data, workspaceId) {
+      return data.keys().hasAll([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'date', 'groupId', 'clientId', 'clientName',
+          'driverId', 'driverName', 'vehicleId', 'vehicleCode', 'vehiclePlate',
+          'status', 'statusStartedAtMs', 'unloadingStartedAtMs', 'unloadingTotalMs',
+          'orderIndex', 'createdBy', 'createdByName', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'date', 'groupId', 'clientId', 'clientName',
+          'driverId', 'driverName', 'vehicleId', 'vehicleCode', 'vehiclePlate', 'trailerPlate',
+          'status', 'statusStartedAtMs', 'unloadingStartedAtMs', 'unloadingTotalMs',
+          'orderIndex', 'notes', 'createdBy', 'createdByName', 'updatedByName', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.workspaceId) && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && isValidAuthorizedUids(data)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isValidId(data.groupId)
+        && isValidId(data.clientId)
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120
+        && data.driverId is string && data.driverId.size() <= 128 && (data.driverId.size() == 0 || isValidId(data.driverId))
+        && data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 80
+        && isValidId(data.vehicleId)
+        && data.vehicleCode is string && data.vehicleCode.size() >= 1 && data.vehicleCode.size() <= 30
+        && data.vehiclePlate is string && data.vehiclePlate.size() <= 40
+        && (!('trailerPlate' in data) || (data.trailerPlate is string && data.trailerPlate.size() <= 40))
+        && data.status in ['loading_vessel', 'en_route', 'unloading', 'returning']
+        && data.statusStartedAtMs is number && data.statusStartedAtMs >= 0 && data.statusStartedAtMs <= 9999999999999
+        && data.unloadingStartedAtMs is number && data.unloadingStartedAtMs >= 0 && data.unloadingStartedAtMs <= 9999999999999
+        && data.unloadingTotalMs is number && data.unloadingTotalMs >= 0 && data.unloadingTotalMs <= 9999999999999
+        && data.orderIndex is number && data.orderIndex >= 0 && data.orderIndex <= 10000
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 240))
+        && isValidId(data.createdBy)
+        && data.createdByName is string && data.createdByName.size() <= 80
+        && data.updatedByName is string && data.updatedByName.size() <= 80
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidDistributionHistory(data, workspaceId) {
+      return data.keys().hasAll([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'date', 'itemId', 'groupId', 'clientId', 'clientName',
+          'vehicleId', 'vehicleCode', 'vehiclePlate', 'driverName',
+          'fromStatus', 'toStatus', 'durationMs', 'changedAtMs',
+          'changedByName', 'changedByUid', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'workspaceId', 'ownerId', 'authorizedUids',
+          'date', 'itemId', 'groupId', 'clientId', 'clientName',
+          'vehicleId', 'vehicleCode', 'vehiclePlate', 'driverName',
+          'fromStatus', 'toStatus', 'durationMs', 'changedAtMs',
+          'changedByName', 'changedByUid', 'notes', 'createdAt'
+        ])
+        && isValidId(data.workspaceId) && data.workspaceId == workspaceId
+        && isValidId(data.ownerId)
+        && isValidAuthorizedUids(data)
+        && data.date is string && data.date.size() == 10 && data.date.matches('^[0-9]{4}-[0-9]{2}-[0-9]{2}$')
+        && isValidId(data.itemId)
+        && isValidId(data.groupId)
+        && isValidId(data.clientId)
+        && data.clientName is string && data.clientName.size() >= 1 && data.clientName.size() <= 120
+        && isValidId(data.vehicleId)
+        && data.vehicleCode is string && data.vehicleCode.size() >= 1 && data.vehicleCode.size() <= 30
+        && data.vehiclePlate is string && data.vehiclePlate.size() <= 40
+        && data.driverName is string && data.driverName.size() >= 1 && data.driverName.size() <= 80
+        && data.fromStatus in ['', 'loading_vessel', 'en_route', 'unloading', 'returning']
+        && data.toStatus in ['loading_vessel', 'en_route', 'unloading', 'returning']
+        && data.durationMs is number && data.durationMs >= 0 && data.durationMs <= 9999999999999
+        && data.changedAtMs is number && data.changedAtMs >= 0 && data.changedAtMs <= 9999999999999
+        && data.changedByName is string && data.changedByName.size() <= 80
+        && isValidId(data.changedByUid)
+        && (!('notes' in data) || (data.notes is string && data.notes.size() <= 240))
+        && data.createdAt is timestamp;
+    }
+
     // =========================
     // Site-Wide Settings (Maintenance Mode & Branding - zero PII)
     // =========================
@@ -742,6 +922,299 @@ service cloud.firestore {
           && isValidId(workspaceId)
           && isValidId(licenseId)
           && (isAuthorizedMember(existing()) || isAdmin());
+      }
+
+      match /shiftStates/{vehicleId} {
+        allow get: if isValidId(workspaceId) && isValidId(vehicleId) && isAuthorizedMember(existing());
+        allow list: if isSignedIn() && isVerified() && (
+          request.auth.uid in resource.data.authorizedUids
+        );
+
+        allow create: if isSignedIn()
+          && isVerified()
+          && (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(vehicleId)
+          && isValidShiftState(incoming(), workspaceId, vehicleId)
+          && isAuthorizedMember(incoming())
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+          && (
+            get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == incoming().ownerId
+            && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.authorizedUids
+          );
+
+        allow update: if isSignedIn()
+          && isVerified()
+          && (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(vehicleId)
+          && isValidShiftState(incoming(), workspaceId, vehicleId)
+          && (isAuthorizedMember(existing()) || isAdmin())
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().vehicleId == existing().vehicleId
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'stage', 'driverName', 'cargo', 'item', 'berth',
+              'destination', 'shift', 'stageStartedAtMs',
+              'nextAssignment', 'notes', 'updatedByName', 'updatedAt'
+            ])
+            || (
+              (existing().ownerId == request.auth.uid || isAdmin())
+              && incoming().diff(existing()).affectedKeys().hasOnly(['authorizedUids', 'updatedAt'])
+            )
+          );
+
+        allow delete: if (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(vehicleId)
+          && (isAuthorizedMember(existing()) || isAdmin());
+      }
+
+      match /clients/{clientId} {
+        allow get: if isValidId(workspaceId) && isValidId(clientId) && isAuthorizedMember(existing());
+        allow list: if isSignedIn() && isVerified() && (
+          request.auth.uid in resource.data.authorizedUids
+        );
+
+        allow create: if isSignedIn()
+          && isVerified()
+          && (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(clientId)
+          && isValidFleetClient(incoming(), workspaceId)
+          && isAuthorizedMember(incoming())
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+          && (
+            get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == incoming().ownerId
+            && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.authorizedUids
+          );
+
+        allow update: if isSignedIn()
+          && isVerified()
+          && (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(clientId)
+          && isValidFleetClient(incoming(), workspaceId)
+          && (isAuthorizedMember(existing()) || isAdmin())
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdByName == existing().createdByName
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['name', 'notes', 'updatedByName', 'updatedAt'])
+            || (
+              (existing().ownerId == request.auth.uid || isAdmin())
+              && incoming().diff(existing()).affectedKeys().hasOnly(['authorizedUids', 'updatedAt'])
+            )
+          );
+
+        allow delete: if (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(clientId)
+          && (isAuthorizedMember(existing()) || isAdmin());
+      }
+
+      match /dailyLedgers/{ledgerDate} {
+        allow get: if isValidId(workspaceId) && isValidId(ledgerDate) && isAuthorizedMember(existing());
+        allow list: if isSignedIn() && isVerified() && (
+          request.auth.uid in resource.data.authorizedUids
+        );
+
+        allow create: if isSignedIn()
+          && isVerified()
+          && (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(ledgerDate)
+          && isValidDailyLedger(incoming(), workspaceId, ledgerDate)
+          && isAuthorizedMember(incoming())
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+          && (
+            get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == incoming().ownerId
+            && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.authorizedUids
+          );
+
+        allow update: if isSignedIn()
+          && isVerified()
+          && (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(ledgerDate)
+          && isValidDailyLedger(incoming(), workspaceId, ledgerDate)
+          && (isAuthorizedMember(existing()) || isAdmin())
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().date == existing().date
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdByName == existing().createdByName
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly(['notes', 'updatedByName', 'updatedAt'])
+            || (
+              (existing().ownerId == request.auth.uid || isAdmin())
+              && incoming().diff(existing()).affectedKeys().hasOnly(['authorizedUids', 'updatedAt'])
+            )
+          );
+
+        allow delete: if (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(ledgerDate)
+          && (isAuthorizedMember(existing()) || isAdmin());
+      }
+
+      match /distributionGroups/{groupId} {
+        allow get: if isValidId(workspaceId) && isValidId(groupId) && isAuthorizedMember(existing());
+        allow list: if isSignedIn() && isVerified() && (
+          request.auth.uid in resource.data.authorizedUids
+        );
+
+        allow create: if isSignedIn()
+          && isVerified()
+          && (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(groupId)
+          && isValidDistributionGroup(incoming(), workspaceId)
+          && isAuthorizedMember(incoming())
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+          && (
+            get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == incoming().ownerId
+            && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.authorizedUids
+          );
+
+        allow update: if isSignedIn()
+          && isVerified()
+          && (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(groupId)
+          && isValidDistributionGroup(incoming(), workspaceId)
+          && (isAuthorizedMember(existing()) || isAdmin())
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().date == existing().date
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdByName == existing().createdByName
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'clientId', 'clientName', 'cargoType', 'orderIndex', 'notes', 'updatedByName', 'updatedAt'
+            ])
+            || (
+              (existing().ownerId == request.auth.uid || isAdmin())
+              && incoming().diff(existing()).affectedKeys().hasOnly(['authorizedUids', 'updatedAt'])
+            )
+          );
+
+        allow delete: if (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(groupId)
+          && (isAuthorizedMember(existing()) || isAdmin());
+      }
+
+      match /distributionItems/{itemId} {
+        allow get: if isValidId(workspaceId) && isValidId(itemId) && isAuthorizedMember(existing());
+        allow list: if isSignedIn() && isVerified() && (
+          request.auth.uid in resource.data.authorizedUids
+        );
+
+        allow create: if isSignedIn()
+          && isVerified()
+          && (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(itemId)
+          && isValidDistributionItem(incoming(), workspaceId)
+          && isAuthorizedMember(incoming())
+          && incoming().createdBy == request.auth.uid
+          && incoming().createdAt == request.time
+          && incoming().updatedAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+          && (
+            get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == incoming().ownerId
+            && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.authorizedUids
+          );
+
+        allow update: if isSignedIn()
+          && isVerified()
+          && (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(itemId)
+          && isValidDistributionItem(incoming(), workspaceId)
+          && (isAuthorizedMember(existing()) || isAdmin())
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().date == existing().date
+          && incoming().createdBy == existing().createdBy
+          && incoming().createdByName == existing().createdByName
+          && incoming().createdAt == existing().createdAt
+          && incoming().updatedAt == request.time
+          && (
+            incoming().diff(existing()).affectedKeys().hasOnly([
+              'groupId', 'clientId', 'clientName',
+              'driverId', 'driverName', 'vehicleId', 'vehicleCode', 'vehiclePlate', 'trailerPlate',
+              'status', 'statusStartedAtMs', 'unloadingStartedAtMs', 'unloadingTotalMs',
+              'orderIndex', 'notes', 'updatedByName', 'updatedAt'
+            ])
+            || (
+              (existing().ownerId == request.auth.uid || isAdmin())
+              && incoming().diff(existing()).affectedKeys().hasOnly(['authorizedUids', 'updatedAt'])
+            )
+          );
+
+        allow delete: if (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(itemId)
+          && (isAuthorizedMember(existing()) || isAdmin());
+      }
+
+      match /distributionHistory/{logId} {
+        allow get: if isValidId(workspaceId) && isValidId(logId) && isAuthorizedMember(existing());
+        allow list: if isSignedIn() && isVerified() && (
+          request.auth.uid in resource.data.authorizedUids
+        );
+
+        allow create: if isSignedIn()
+          && isVerified()
+          && (isAdmin() || !isMaintenanceActive())
+          && isValidId(workspaceId)
+          && isValidId(logId)
+          && isValidDistributionHistory(incoming(), workspaceId)
+          && isAuthorizedMember(incoming())
+          && incoming().changedByUid == request.auth.uid
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/workspaces/$(workspaceId))
+          && (
+            get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.ownerId == incoming().ownerId
+            && request.auth.uid in get(/databases/$(database)/documents/workspaces/$(workspaceId)).data.authorizedUids
+          );
+
+        allow update: if isSignedIn()
+          && isVerified()
+          && isValidId(workspaceId)
+          && isValidId(logId)
+          && isValidDistributionHistory(incoming(), workspaceId)
+          && (existing().ownerId == request.auth.uid || isAdmin())
+          && incoming().workspaceId == existing().workspaceId
+          && incoming().ownerId == existing().ownerId
+          && incoming().date == existing().date
+          && incoming().itemId == existing().itemId
+          && incoming().changedByUid == existing().changedByUid
+          && incoming().createdAt == existing().createdAt
+          && incoming().diff(existing()).affectedKeys().hasOnly(['authorizedUids']);
+
+        allow delete: if false;
       }
 
       match /joinRequests/{requesterUid} {

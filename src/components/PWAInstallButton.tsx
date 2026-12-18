@@ -8,12 +8,14 @@ interface PWAInstallButtonProps {
   lang: Language;
   pwa: PWAEnvironmentState;
   variant?: 'header' | 'sidebar' | 'auth' | 'auth-card';
+  compact?: boolean;
 }
 
 export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
   lang,
   pwa,
   variant = 'header',
+  compact = false,
 }) => {
   const t = (k: Parameters<typeof getTranslation>[1]) => getTranslation(lang, k);
   const [showGuide, setShowGuide] = useState(false);
@@ -38,7 +40,7 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   const buttonClass =
     variant === 'sidebar'
-      ? 'flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold text-blue-300 transition-colors hover:bg-blue-500/15 hover:text-blue-200'
+      ? `flex w-full items-center ${compact ? 'justify-center px-2' : 'gap-2.5 px-2.5'} rounded-lg py-2 text-xs font-medium text-blue-700 transition-colors hover:bg-blue-50 dark:text-blue-300 dark:hover:bg-blue-500/15`
       : variant === 'auth'
         ? 'group inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg border border-blue-400/35 bg-blue-500/20 px-2.5 py-1 text-[11px] font-semibold text-blue-200 transition-all duration-200 ease-[cubic-bezier(0.16,1,0.3,1)] hover:-translate-y-0.5 hover:border-blue-300/55 hover:bg-blue-500/30 hover:text-white hover:shadow-[0_6px_16px_-4px_rgba(59,130,246,0.45)] active:translate-y-0 active:scale-[0.97]'
         : variant === 'auth-card'
@@ -50,13 +52,18 @@ export const PWAInstallButton: React.FC<PWAInstallButtonProps> = ({
 
   return (
     <>
-      <button type="button" onClick={() => void handleClick()} className={buttonClass}>
+      <button
+        type="button"
+        onClick={() => void handleClick()}
+        title={compact ? t('pwaInstallBtn') : undefined}
+        className={buttonClass}
+      >
         {variant === 'sidebar' ? (
-          <Smartphone className="h-3.5 w-3.5 shrink-0 text-blue-400" />
+          <Smartphone className="h-4 w-4 shrink-0 text-blue-600 dark:text-blue-400" />
         ) : (
           <Download className="h-3.5 w-3.5 shrink-0 transition-transform duration-200 group-hover:-translate-y-0.5" />
         )}
-        <span className="truncate">{t('pwaInstallBtn')}</span>
+        {!compact && <span className="truncate">{t('pwaInstallBtn')}</span>}
       </button>
 
       {showGuide && (

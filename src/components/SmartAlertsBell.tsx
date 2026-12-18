@@ -121,6 +121,7 @@ export const SmartAlertsBell: React.FC<SmartAlertsBellProps> = ({
     if (alert.category === 'authorization') return <FileBadge2 className={cls} />;
     if (alert.category === 'fairness') return <Scale className={cls} />;
     if (alert.category === 'maintenance') return <Wrench className={cls} />;
+    if (alert.category === 'shift') return <Clock className={cls} />;
     return <MessageCircle className={cls} />;
   };
 

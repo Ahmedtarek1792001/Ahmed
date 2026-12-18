@@ -2,6 +2,8 @@ export type Language = 'ar' | 'en';
 
 export type PageId =
   | 'dashboard'
+  | 'dailyDistribution'
+  | 'clients'
   | 'trips'
   | 'internalStorage'
   | 'directory'
@@ -125,6 +127,39 @@ export interface ToastMessage {
   message: string;
 }
 
+export type ShiftStage =
+  | 'yard'
+  | 'loading'
+  | 'transit'
+  | 'unloading'
+  | 'maintenance';
+
+export interface ShiftVehicleState {
+  id: string;
+  vehicleId: string;
+  stage: ShiftStage;
+  driverName: string;
+  cargo: string;
+  item: string;
+  berth: string;
+  destination: string;
+  shift: ShiftType;
+  stageStartedAtMs: number;
+  nextAssignment?: string;
+  notes?: string;
+  updatedByName?: string;
+}
+
+export interface TripPrefillDraft {
+  truckId: string;
+  driverName?: string;
+  cargo?: string;
+  item?: string;
+  berth?: string;
+  destination?: string;
+  shift?: ShiftType;
+}
+
 export interface ConfirmDialogState {
   isOpen: boolean;
   title: string;
@@ -133,3 +168,89 @@ export interface ConfirmDialogState {
   variant?: 'danger' | 'primary';
   onConfirm: () => void;
 }
+
+export type DistributionStatus =
+  | 'loading_vessel'
+  | 'en_route'
+  | 'unloading'
+  | 'returning';
+
+export interface FleetClient {
+  id: string;
+  name: string;
+  notes?: string;
+  createdByName?: string;
+  updatedByName?: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface DailyDistributionLedger {
+  id: string; // YYYY-MM-DD
+  date: string; // YYYY-MM-DD
+  notes?: string;
+  copiedFromDate?: string;
+  createdByName?: string;
+  updatedByName?: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface DistributionGroup {
+  id: string;
+  date: string; // YYYY-MM-DD
+  clientId: string;
+  clientName: string;
+  cargoType?: string;
+  orderIndex: number;
+  notes?: string;
+  createdByName?: string;
+  updatedByName?: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface DistributionItem {
+  id: string;
+  date: string; // YYYY-MM-DD
+  groupId: string;
+  clientId: string;
+  clientName: string;
+  driverId: string;
+  driverName: string;
+  vehicleId: string;
+  vehicleCode: string;
+  vehiclePlate: string;
+  trailerPlate?: string;
+  status: DistributionStatus;
+  statusStartedAtMs: number;
+  unloadingStartedAtMs: number;
+  unloadingTotalMs: number;
+  orderIndex: number;
+  notes?: string;
+  createdByName?: string;
+  updatedByName?: string;
+  createdAtMs?: number;
+  updatedAtMs?: number;
+}
+
+export interface DistributionHistoryEntry {
+  id: string;
+  date: string; // YYYY-MM-DD
+  itemId: string;
+  groupId: string;
+  clientId: string;
+  clientName: string;
+  vehicleId: string;
+  vehicleCode: string;
+  vehiclePlate: string;
+  driverName: string;
+  fromStatus: DistributionStatus | '';
+  toStatus: DistributionStatus;
+  durationMs: number;
+  changedAtMs: number;
+  changedByName: string;
+  changedByUid: string;
+  notes?: string;
+}
+
