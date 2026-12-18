@@ -176,12 +176,13 @@ export default defineConfig(() => {
         },
       },
     ],
-    build: {
-      sourcemap: false,
-      minify: 'oxc' as const,
-      cssMinify: true,
-      reportCompressedSize: false,
-    },
+build: {
+  sourcemap: false,
+  minify: 'oxc' as const,
+  cssMinify: true,
+  reportCompressedSize: false,
+  copyPublicDir: true,
+},
     resolve: {
       alias: {
         '@': path.resolve(__dirname, '.'),
