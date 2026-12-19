@@ -197,6 +197,17 @@
   animation: fleet-ambient-drift 16s ease-in-out infinite;
 }
 
+@keyframes devFadeUp {
+  from {
+    opacity: 0;
+    transform: translate3d(0, 12px, 0);
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .logistics-route-flow,
   .logistics-route-flow-slow,

@@ -138,8 +138,8 @@ export const AboutDeveloperView: React.FC<AboutDeveloperViewProps> = ({
                   ? 'لوحة التحكم'
                   : 'Dashboard'
                 : isAr
-                  ? 'تسجيل الدخول'
-                  : 'Sign In'}
+                  ? 'الرئيسية'
+                  : 'Home'}
             </button>
             <a
               href="#developer-profile"
@@ -207,8 +207,8 @@ export const AboutDeveloperView: React.FC<AboutDeveloperViewProps> = ({
                       ? 'العودة إلى لوحة التحكم'
                       : 'Back to Dashboard'
                     : isAr
-                      ? 'العودة لتسجيل الدخول'
-                      : 'Back to Sign In'}
+                      ? 'العودة إلى الرئيسية'
+                      : 'Back Home'}
                 </span>
               </button>
             </div>
@@ -472,8 +472,8 @@ export const AboutDeveloperView: React.FC<AboutDeveloperViewProps> = ({
                     ? 'العودة للنظام'
                     : 'Back to System'
                   : isAr
-                    ? 'العودة لتسجيل الدخول'
-                    : 'Back to Sign In'}
+                    ? 'العودة للرئيسية'
+                    : 'Back Home'}
               </span>
             </button>
           </div>

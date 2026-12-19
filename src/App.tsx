@@ -186,7 +186,9 @@ import { ConfirmModal } from './components/ConfirmModal';
 import { EditTripModal } from './components/EditTripModal';
 import { CloudSyncModal } from './components/CloudSyncModal';
 import { AuthGateView } from './components/AuthGateView';
+import { DeveloperHomeView } from './components/DeveloperHomeView';
 import { AboutDeveloperView } from './components/AboutDeveloperView';
+import { resolvePageSeo } from './lib/seo';
 import { MaintenanceView } from './components/MaintenanceView';
 import { MaintenanceControlModal } from './components/MaintenanceControlModal';
 import { BrandingModal } from './components/BrandingModal';
@@ -2081,6 +2083,7 @@ export default function App() {
     setActivePage('dashboard');
     setMobileMenuOpen(false);
     setCloudModalOpen(false);
+    navigatePath('/login', true);
   };
 
   const handleSaveMaintenanceMode = async (enabled: boolean, message: string) => {
@@ -4504,6 +4507,9 @@ export default function App() {
   const isAboutDeveloperVisible =
     currentPath === '/about-developer' && !hasPendingAuthCallback;
 
+  const isDeveloperHomeVisible =
+    currentPath === '/' && !isVisitorMode && !user && !hasPendingAuthCallback;
+
   // Normalize /login back to / once authenticated inside the workspace
   useEffect(() => {
     if (!isAuthGateVisible && (user || isVisitorMode) && currentPath === '/login') {
@@ -4792,50 +4798,30 @@ export default function App() {
   const isMaintenanceBlocked =
     previewMaintenance || (authReady && maintenanceConfig.enabled && !isOwnerEmail);
 
-const isPublicDeveloperActive = !isMaintenanceBlocked && isAboutDeveloperVisible;
+  const isPublicDeveloperActive = !isMaintenanceBlocked && isAboutDeveloperVisible;
+  const isPublicHomeActive = !isMaintenanceBlocked && isDeveloperHomeVisible;
+  const isIndexableRoute = isPublicDeveloperActive || isPublicHomeActive;
 
-const isIndexableRoute =
-  !isMaintenanceBlocked &&
-  (currentPath === '/' || isPublicDeveloperActive);
-  
   // Dynamic SEO, OpenGraph, Twitter, and Schema.org JSON-LD metadata across all pages
   useEffect(() => {
-    const origin = window.location.origin;
-    const ogImageUrl = `${origin}/og-cover.jpg`;
-    const developerUrl = 'https://byahmedtarek.online';
+    const seoMode = isPublicHomeActive
+      ? 'home-portfolio'
+      : isPublicDeveloperActive
+        ? 'about-developer'
+        : isAuthGateVisible
+          ? 'login'
+          : 'internal';
 
-    const siteDescription =
-      lang === 'ar'
-        ? 'نظام إدارة الحركة والنقل المتكامل لمتابعة أسطول السيارات والشاحنات، إدارة وتفويض السائقين، تسجيل التوازيع والنقلات، والتقارير اليومية.'
-        : 'Integrated fleet and transport operations system for managing trucks, drivers, authorizations, trip dispatch, and daily operational reports.';
+    const seo = resolvePageSeo({
+      mode: seoMode,
+      lang,
+      origin: window.location.origin,
+      pathname: window.location.pathname,
+      brandTitle: resolvedBrandTitle,
+      internalPageLabel: currentPageLabel,
+    });
 
-    const devTitle =
-      lang === 'ar'
-        ? `About the Developer | أحمد طارق (Ahmed Tarek) — ${resolvedBrandTitle}`
-        : `About the Developer | Ahmed Tarek — Software Designer & Developer`;
-    const devDescription =
-      lang === 'ar'
-        ? 'أحمد طارق (Ahmed Tarek) — Software Designer & Developer، مصمم ومطور نظام إدارة الحركة والنقل. الموقع الرسمي: https://byahmedtarek.online'
-        : 'Ahmed Tarek (أحمد طارق) — Software Designer & Developer, creator and developer of Fleet & Transport Operations System. Official site: https://byahmedtarek.online';
-
-    const privateTitle = isAuthGateVisible
-      ? `${lang === 'ar' ? 'تسجيل الدخول' : 'Sign In'} | ${resolvedBrandTitle}`
-      : `${currentPageLabel} | ${resolvedBrandTitle}`;
-    const privateDescription =
-      lang === 'ar'
-        ? 'مساحة التشغيل الداخلية لنظام إدارة الحركة والنقل — Designed & Developed by Ahmed Tarek.'
-        : 'Internal workspace for Fleet & Transport Operations — Designed & Developed by Ahmed Tarek.';
-
-    const pageTitle = isPublicDeveloperActive ? devTitle : privateTitle;
-    const pageDescription = isPublicDeveloperActive
-      ? devDescription
-      : privateDescription;
-    const ogType = isPublicDeveloperActive ? 'profile' : 'website';
-    const pageUrl = isPublicDeveloperActive
-      ? `${origin}/about-developer`
-      : `${origin}${window.location.pathname}`;
-
-    document.title = pageTitle;
+    document.title = seo.title;
 
     const upsertMeta = (
       attr: 'name' | 'property',
@@ -4851,107 +4837,38 @@ const isIndexableRoute =
       el.content = content;
     };
 
-    upsertMeta(
-      'name',
-      'robots',
-      isIndexableRoute
-        ? 'index, follow, max-image-preview:large, max-snippet:-1'
-        : 'noindex, nofollow, noarchive'
-    );
-    upsertMeta('name', 'description', pageDescription);
+    upsertMeta('name', 'robots', seo.robots);
+    upsertMeta('name', 'description', seo.description);
     upsertMeta('name', 'author', 'Ahmed Tarek (أحمد طارق)');
     upsertMeta('name', 'creator', 'Ahmed Tarek');
     upsertMeta('name', 'publisher', 'Ahmed Tarek');
 
-    upsertMeta('property', 'og:type', ogType);
+    upsertMeta('property', 'og:type', seo.ogType);
     upsertMeta('property', 'og:locale', lang === 'ar' ? 'ar_EG' : 'en_US');
-    upsertMeta('property', 'og:site_name', resolvedBrandTitle);
-    upsertMeta('property', 'og:title', pageTitle);
-    upsertMeta('property', 'og:description', pageDescription);
-    upsertMeta('property', 'og:url', pageUrl);
-    upsertMeta('property', 'og:image', ogImageUrl);
-    upsertMeta(
-      'property',
-      'og:image:alt',
-      lang === 'ar'
-        ? 'نظام إدارة الحركة والنقل — إدارة الأسطول والشاحنات والسائقين'
-        : 'Fleet & Transport Operations System'
-    );
+    upsertMeta('property', 'og:site_name', seo.siteName);
+    upsertMeta('property', 'og:title', seo.title);
+    upsertMeta('property', 'og:description', seo.description);
+    upsertMeta('property', 'og:url', seo.ogUrl);
+    upsertMeta('property', 'og:image', seo.ogImageUrl);
+    upsertMeta('property', 'og:image:alt', seo.ogImageAlt);
 
     upsertMeta('name', 'twitter:card', 'summary_large_image');
-    upsertMeta('name', 'twitter:title', pageTitle);
-    upsertMeta('name', 'twitter:description', pageDescription);
-    upsertMeta('name', 'twitter:image', ogImageUrl);
+    upsertMeta('name', 'twitter:title', seo.title);
+    upsertMeta('name', 'twitter:description', seo.description);
+    upsertMeta('name', 'twitter:image', seo.ogImageUrl);
 
     let canonicalLink = document.querySelector<HTMLLinkElement>(
       'link[rel="canonical"]'
     );
-    if (isIndexableRoute) {
+    if (seo.canonicalUrl) {
       if (!canonicalLink) {
         canonicalLink = document.createElement('link');
         canonicalLink.rel = 'canonical';
         document.head.appendChild(canonicalLink);
       }
-      canonicalLink.href = pageUrl;
+      canonicalLink.href = seo.canonicalUrl;
     } else if (canonicalLink) {
       canonicalLink.remove();
-    }
-
-    // Keep Schema.org JSON-LD (@graph: Person, WebSite, SoftwareApplication) updated with live URLs
-    const personNode = {
-      '@type': 'Person',
-      '@id': `${developerUrl}/#person`,
-      name: 'Ahmed Tarek',
-      alternateName: 'أحمد طارق',
-      jobTitle: 'Software Designer & Developer',
-      description: 'مصمم ومطور نظام إدارة الحركة والنقل.',
-      url: developerUrl,
-      sameAs: [developerUrl],
-    };
-
-    const websiteNode = {
-      '@type': 'WebSite',
-      '@id': `${origin}/#website`,
-      url: `${origin}/`,
-      name: resolvedBrandTitle,
-      alternateName: 'Fleet & Dispatch Operations System',
-      inLanguage: ['ar', 'en'],
-      creator: { '@id': `${developerUrl}/#person` },
-      publisher: { '@id': `${developerUrl}/#person` },
-    };
-
-    const softwareNode = {
-      '@type': 'SoftwareApplication',
-      '@id': `${origin}/#software`,
-      url: `${origin}/`,
-      name: resolvedBrandTitle,
-      alternateName: 'Fleet & Dispatch Operations System',
-      applicationCategory: 'BusinessApplication',
-      operatingSystem: 'Web, Android, iOS',
-      inLanguage: 'ar',
-      image: ogImageUrl,
-      description: siteDescription,
-      creator: { '@id': `${developerUrl}/#person` },
-      author: { '@id': `${developerUrl}/#person` },
-      publisher: { '@id': `${developerUrl}/#person` },
-      offers: {
-        '@type': 'Offer',
-        price: '0',
-        priceCurrency: 'EGP',
-      },
-    };
-
-    const graph: Record<string, unknown>[] = [personNode, websiteNode, softwareNode];
-    if (isPublicDeveloperActive) {
-      graph.push({
-        '@type': 'ProfilePage',
-        '@id': `${origin}/about-developer#profilepage`,
-        url: `${origin}/about-developer`,
-        name: 'About the Developer — Ahmed Tarek',
-        inLanguage: ['ar', 'en'],
-        isPartOf: { '@id': `${origin}/#website` },
-        mainEntity: { '@id': `${developerUrl}/#person` },
-      });
     }
 
     let ldScript = document.getElementById(
@@ -4965,10 +4882,11 @@ const isIndexableRoute =
     }
     ldScript.textContent = JSON.stringify({
       '@context': 'https://schema.org',
-      '@graph': graph,
+      '@graph': seo.jsonLdGraph,
     });
   }, [
     isIndexableRoute,
+    isPublicHomeActive,
     isPublicDeveloperActive,
     isAuthGateVisible,
     currentPageLabel,
@@ -5016,6 +4934,22 @@ const isIndexableRoute =
           isAuthenticated={Boolean(user || isVisitorMode)}
           brandTitle={resolvedBrandTitle}
           logoDataUrl={brandingConfig.logoDataUrl}
+        />
+        <ToastContainer toasts={toasts} onDismiss={dismissToast} />
+      </>
+    );
+  }
+
+  if (isDeveloperHomeVisible) {
+    return (
+      <>
+        <DeveloperHomeView
+          lang={lang}
+          setLang={setLang}
+          theme={theme}
+          toggleTheme={toggleTheme}
+          onSignInClick={() => navigatePath('/login')}
+          onOpenAboutDeveloper={() => navigatePath('/about-developer')}
         />
         <ToastContainer toasts={toasts} onDismiss={dismissToast} />
       </>
@@ -5369,13 +5303,6 @@ const isIndexableRoute =
                       )}
                     </button>
                   )}
-
-                  <PWAInstallButton
-                    lang={lang}
-                    pwa={pwa}
-                    variant="sidebar"
-                    compact={isCompact}
-                  />
                 </div>
 
                 {/* Operator Profile & Sign-Out Strip */}

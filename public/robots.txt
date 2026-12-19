@@ -1,4 +1,15 @@
 User-agent: *
-Allow: /
+Allow: /$
+Allow: /about-developer
+Allow: /og-cover.jpg
+Allow: /assets/
+Disallow: /login
+Disallow: /api/
+Disallow: /*?*join=
+Disallow: /*?*preview=
+Disallow: /*?*mode=
+Disallow: /*?*oobCode=
+Disallow: /*?*apiKey=
+Disallow: /*?*continueUrl=
 
 Sitemap: https://byahmedtarek.online/sitemap.xml
