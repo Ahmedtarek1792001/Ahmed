@@ -234,19 +234,16 @@ export const DeveloperHomeView: React.FC<DeveloperHomeViewProps> = ({
                   : 'Software developer focused on designing and building practical web applications with clean architecture and responsive user experiences.'}
               </p>
 
-              {/* MADA Role Attribution (Developer-Only Scope) */}
+              {/* Official System Role Attribution (Developer-Only Scope) */}
               <div className="mt-8 max-w-xl border-t border-slate-200 pt-6 dark:border-white/10">
-                <div className="flex flex-col gap-1.5 sm:flex-row sm:items-baseline sm:gap-4">
-                  <span
-                    dir="ltr"
-                    className="shrink-0 font-mono text-xs font-semibold uppercase tracking-[0.16em] text-slate-400 dark:text-slate-500"
-                  >
-                    MADA
+                <div className="flex flex-col gap-1.5">
+                  <span className="text-xs font-semibold text-slate-400 dark:text-slate-500">
+                    {isAr ? 'المشروع' : 'Project'}
                   </span>
                   <p className="text-sm leading-relaxed text-slate-700 dark:text-slate-200 sm:text-[15px]">
                     {isAr
-                      ? 'مصمم ومطوّر نظام MADA (نظام إدارة الحركة والنقل) — تصميم الواجهات، هندسة التطبيق، وتجربة الاستخدام.'
-                      : 'Designed & developed MADA — interface design, application architecture, and user experience.'}
+                      ? 'مصمم ومطوّر نظام إدارة الحركة والنقل — تصميم الواجهات، هندسة التطبيق، وتجربة الاستخدام.'
+                      : 'Designed & developed the Fleet & Transport Operations System — interface design, application architecture, and user experience.'}
                   </p>
                 </div>
               </div>
